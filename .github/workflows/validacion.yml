@@ -1,0 +1,90 @@
+# =============================================================================
+# validacion.yml - Integracion continua del repositorio de observabilidad
+# =============================================================================
+# Valida en cada push que todo lo que se despliega como codigo siga correcto:
+#   1. Prometheus: sintaxis de la configuracion y de las 21 reglas, y las
+#      pruebas unitarias de las alertas (promtool, misma version que produccion).
+#   2. Terraform: init sin backend + validate de los 28 recursos.
+#   3. Scripts: shellcheck de los .sh y del user_data, compilacion de los .py.
+#   4. Dashboards como codigo: el generador debe producir exactamente los JSON
+#      versionados (si alguien edita un JSON a mano, el job falla).
+#   5. Configuraciones: JSON del CloudWatch Agent y YAML de Grafana bien formados,
+#      y el modelo financiero ejecutandose sin errores.
+# No usa credenciales de AWS: nada se despliega desde aqui.
+# =============================================================================
+name: Validación
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prometheus:
+    name: Prometheus (config, reglas y pruebas)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: promtool check config
+        run: >
+          docker run --rm -v "$PWD/monitoring/prometheus:/etc/prometheus" -w /etc/prometheus
+          --entrypoint promtool prom/prometheus:v2.53.0 check config prometheus.yml
+      - name: promtool check rules
+        run: >
+          docker run --rm -v "$PWD/monitoring/prometheus:/etc/prometheus" -w /etc/prometheus
+          --entrypoint promtool prom/prometheus:v2.53.0 check rules rules/andysmotors.rules.yml
+      - name: promtool test rules (pruebas unitarias de las alertas)
+        run: >
+          docker run --rm -v "$PWD/monitoring/prometheus:/etc/prometheus" -w /etc/prometheus
+          --entrypoint promtool prom/prometheus:v2.53.0 test rules tests/alertas.test.yml
+
+  terraform:
+    name: Terraform (validate)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: terraform
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.10.5
+      - name: terraform init (sin backend)
+        run: terraform init -backend=false -input=false
+      - name: terraform validate
+        run: terraform validate
+
+  scripts:
+    name: Scripts, dashboards y configuraciones
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: shellcheck de los scripts
+        run: shellcheck -S warning scripts/*.sh finops/*.sh
+      - name: shellcheck del user_data (las variables ${...} las inyecta Terraform)
+        run: shellcheck -S warning -e SC2154 terraform/templates/user_data.sh.tftpl
+      - name: Compilacion de los scripts de Python
+        run: python -m py_compile scripts/*.py finops/*.py
+      - name: Dashboards como codigo (el generador reproduce los JSON versionados)
+        run: |
+          python scripts/generar_dashboards.py
+          git diff --exit-code monitoring/grafana/dashboards/
+      - name: JSON y YAML bien formados
+        run: |
+          pip install --quiet pyyaml
+          python - <<'PY'
+          import json, glob, yaml
+          for f in glob.glob("monitoring/grafana/dashboards/*.json") + ["cloudwatch/amazon-cloudwatch-agent.json"]:
+              json.load(open(f, encoding="utf-8")); print("JSON ok", f)
+          for f in glob.glob("monitoring/**/*.yml", recursive=True):
+              yaml.safe_load(open(f, encoding="utf-8")); print("YAML ok", f)
+          PY
+      - name: Modelo financiero
+        run: python finops/modelo_financiero.py --mttd 1.4 > /dev/null
