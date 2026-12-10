@@ -1,0 +1,134 @@
+# =============================================================================
+# prometheus.yml - Recoleccion de telemetria de AndysMotors (EFT ADY1103)
+# =============================================================================
+# Accion correctiva AC-1 del post-mortem INC-2026-1114: el 14 de noviembre las
+# aplicaciones YA exponian metricas de negocio en /metrics, "pero nadie las
+# recolectaba" (post-mortem, seccion 2.2). Este archivo cierra esa brecha.
+#
+# Prometheus corre con network_mode: host (ver ../docker-compose.yml), por lo
+# que "localhost" es la instancia EC2 y no el contenedor.
+#
+# La rotacion de datos (retencion 15 dias / 2 GB) no se declara aqui: Prometheus
+# la recibe como parametro de arranque en docker-compose.yml.
+#
+# Validacion:  promtool check config prometheus.yml   (sin advertencias)
+# =============================================================================
+
+global:
+  # Cada 15 s se consulta cada target. Con la simulacion acelerada x6, 15 s
+  # reales equivalen a 1,5 minutos del incidente: resolucion suficiente para
+  # ver cada falla, 20 veces mas fina que los 5 min de CloudWatch basico (EP1).
+  scrape_interval: 15s
+
+  # Si un target no responde en 10 s, ese scrape se marca como fallido (up=0).
+  # Debe ser menor que scrape_interval. Los /metrics del caso no consultan la
+  # base de datos, por lo que db_lenta no los afecta.
+  scrape_timeout: 10s
+
+  # Frecuencia con que se evaluan las reglas de registro y de alerta. Igual al
+  # scrape_interval para que cada regla vea un dato nuevo en cada evaluacion.
+  evaluation_interval: 15s
+
+  # Etiquetas que se agregan a toda serie y alerta que sale de este servidor.
+  # Distinguen el origen si en el futuro se federan varios entornos.
+  external_labels:
+    # Empresa del caso de estudio.
+    empresa: andysmotors
+    # Etapa del ciclo de vida (mismo valor que la etiqueta FinOps "Entorno").
+    entorno: laboratorio
+
+# -----------------------------------------------------------------------------
+# Reglas: precalculan los SLI (registro) y evaluan los umbrales (alerta).
+# Todas las reglas viven en archivos separados para validarlas con promtool.
+# -----------------------------------------------------------------------------
+rule_files:
+  # Carga todos los .yml de la carpeta de reglas montada por docker-compose.
+  - /etc/prometheus/rules/*.yml
+
+# -----------------------------------------------------------------------------
+# Targets (fuentes de origen de datos)
+# -----------------------------------------------------------------------------
+scrape_configs:
+  # ---------------------------------------------------------------------------
+  # 1. El propio Prometheus: "monitorear al monitor". Expone si los scrapes
+  #    fallan, cuanto tardan y cuantas series guarda la TSDB.
+  # ---------------------------------------------------------------------------
+  - job_name: prometheus
+    # Ruta por defecto donde cada target expone sus metricas.
+    metrics_path: /metrics
+    static_configs:
+      # Prometheus se consulta a si mismo por su puerto web.
+      - targets: ["localhost:9090"]
+        labels:
+          # Capa de la arquitectura a la que pertenece el target.
+          capa: observabilidad
+
+  # ---------------------------------------------------------------------------
+  # 2. Las seis plataformas del caso. Cada una expone, en el MISMO puerto en
+  #    que atiende trafico, metricas tecnicas (RED) y metricas de negocio.
+  #    La app ya etiqueta todas sus series con "servicio" (web, stock, agenda,
+  #    crm, pagos, gateway), por eso basta un job con seis targets.
+  #    La etiqueta de target se llama "componente" y no "plataforma" porque la
+  #    app ya usa "plataforma" en andys_servicio_info: repetirla haria que
+  #    Prometheus renombrara la de la app a "exported_plataforma".
+  # ---------------------------------------------------------------------------
+  - job_name: andys-plataformas
+    metrics_path: /metrics
+    static_configs:
+      # Sitio web publico: visitas agendadas que el sitio CREE exitosas.
+      - targets: ["localhost:8081"]
+        labels:
+          capa: aplicacion
+          componente: web
+      # Stock: consultas de inventario y vehiculos disponibles por sucursal.
+      - targets: ["localhost:8082"]
+        labels:
+          capa: aplicacion
+          componente: stock
+      # Agenda: agendamientos solicitados vs. confirmados en la base de datos.
+      # Es la senal que habria detectado agenda_silenciosa en minutos.
+      - targets: ["localhost:8083"]
+        labels:
+          capa: aplicacion
+          componente: agenda
+      # CRM: oportunidades creadas vs. vinculadas a un cliente (crm_huerfano).
+      - targets: ["localhost:8084"]
+        labels:
+          capa: aplicacion
+          componente: crm
+      # Pagos: pagos por resultado, monto transado y latencia del proveedor
+      # (dependencia_request_duration_seconds{destino="gateway-externo"}).
+      - targets: ["localhost:8085"]
+        labels:
+          capa: aplicacion
+          componente: pagos
+      # Proveedor externo de pagos (simulado): autorizaciones por resultado.
+      - targets: ["localhost:8086"]
+        labels:
+          capa: proveedor-externo
+          componente: gateway
+
+  # ---------------------------------------------------------------------------
+  # 3. HAProxy: la vista del balanceador. Trae su exporter integrado en el
+  #    puerto de estadisticas. Es la vista que el 14 de noviembre mostraba
+  #    "todos los backends en verde" mientras Agenda no guardaba nada.
+  # ---------------------------------------------------------------------------
+  - job_name: haproxy
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["localhost:8404"]
+        labels:
+          capa: borde
+          componente: haproxy
+
+  # ---------------------------------------------------------------------------
+  # 4. node_exporter: CPU, memoria, disco y red de la instancia EC2 (accion
+  #    AC-1). Reemplaza dentro de Prometheus la vista que daba CloudWatch.
+  # ---------------------------------------------------------------------------
+  - job_name: node
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["localhost:9100"]
+        labels:
+          capa: infraestructura
+          componente: ec2-andysmotors

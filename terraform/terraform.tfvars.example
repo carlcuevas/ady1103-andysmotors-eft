@@ -1,0 +1,33 @@
+# =============================================================================
+# terraform.tfvars.example - Copiar como terraform.tfvars y completar
+# =============================================================================
+#   cp terraform.tfvars.example terraform.tfvars
+#
+# terraform.tfvars esta en .gitignore: contiene claves y NO se sube a GitHub.
+# =============================================================================
+
+# Tu IP publica con /32. Se obtiene con:  curl -s https://checkip.amazonaws.com
+# OJO: debe ser la IP de TU computador (donde abres Grafana), no la de CloudShell.
+admin_cidr = "200.1.2.3/32"
+
+# URL publica de ESTE repositorio. La instancia lo clona al arrancar para
+# leer prometheus.yml, los dashboards de Grafana y la config del agente.
+repo_eft_url = "https://github.com/carlcuevas/ady1103-andysmotors-eft.git"
+
+# Correo de soporte para las alarmas (SNS). Confirmar la suscripcion antes de simular.
+correo_soporte = "carl.cuevasn@duocuc.cl"
+
+# Claves del laboratorio (cambialas; no reutilices claves reales).
+db_password            = "Andys.Lab_2026"
+grafana_admin_password = "Grafana.Lab_2026"
+
+# Debe ser el mismo valor que exportas como ANDYS_ADMIN_TOKEN al simular.
+admin_token = "andys-lab"
+
+# Opcionales (ya tienen el valor recomendado):
+# instance_type               = "t3.medium"
+# retencion_logs_dias         = 7
+# umbral_pagos_rechazo_pct    = 15
+# umbral_pagos_lentos         = 3
+# umbral_peticiones_lentas_bd = 10
+# latencia_lenta_bd_ms        = 500

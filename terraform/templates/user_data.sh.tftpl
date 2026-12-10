@@ -1,0 +1,77 @@
+#!/bin/bash
+# =============================================================================
+# user_data.sh.tftpl - Arranque de la instancia EFT (se ejecuta UNA vez, como root)
+# =============================================================================
+# Deja la instancia lista para simular el incidente:
+#   1. Instala Docker, Docker Compose, Git y el CloudWatch Agent.
+#   2. Clona el repositorio del docente (entorno del caso + script de simulacion)
+#      y el repositorio de esta solucion (configuracion del monitoreo).
+#   3. Levanta el entorno de AndysMotors (8 contenedores).
+#   4. Levanta Prometheus, Grafana y node_exporter (3 contenedores).
+#   5. Configura e inicia el CloudWatch Agent (logs -> CloudWatch Logs).
+#
+# Registro completo de este script: /var/log/andysmotors-eft-bootstrap.log
+# Nota: este archivo es una plantilla de Terraform; solo se reemplazan las variables entre llaves con signo pesos.
+# =============================================================================
+set -euxo pipefail
+exec > >(tee -a /var/log/andysmotors-eft-bootstrap.log) 2>&1
+
+COMPOSE_VERSION=v2.29.7          # misma version que el manual del docente
+HOME_DIR=/home/ec2-user
+REPO_DOCENTE=$HOME_DIR/ADY1103-Activities
+REPO_EFT=$HOME_DIR/eft
+DEMO_DIR=$REPO_DOCENTE/Casos/AndysMotors/demo
+LOG_DIR=/var/log/andysmotors     # donde las 6 plataformas escriben sus logs
+
+# --- 1. Paquetes ----------------------------------------------------------------
+dnf install -y docker git amazon-cloudwatch-agent python3
+systemctl enable --now docker
+usermod -aG docker ec2-user      # permite usar docker sin sudo (al re-conectarse)
+
+# Amazon Linux 2023 no trae el plugin de Compose: se instala el binario oficial.
+mkdir -p /usr/local/lib/docker/cli-plugins
+curl -fsSL --retry 5 \
+  "https://github.com/docker/compose/releases/download/$COMPOSE_VERSION/docker-compose-linux-x86_64" \
+  -o /usr/local/lib/docker/cli-plugins/docker-compose
+chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+
+# --- 2. Repositorios ---------------------------------------------------------------
+git clone --depth 1 "${repo_docente_url}" "$REPO_DOCENTE"
+git clone --depth 1 --branch "${repo_eft_ref}" "${repo_eft_url}" "$REPO_EFT"
+
+# --- 3. Entorno del caso (6 plataformas + PostgreSQL + HAProxy) ---------------------
+mkdir -p "$LOG_DIR"
+cd "$DEMO_DIR"
+
+# .env propio (no se edita el .env.example del docente). Sin "$" en las claves:
+# Docker Compose lo interpretaria como variable.
+cat > .env <<ENV
+DB_NAME=andysmotors
+DB_USER=andysadmin
+DB_PASSWORD=${db_password}
+ANDYS_ADMIN_TOKEN=${admin_token}
+ENV
+
+docker build -t andys-motors:local ./app
+docker compose --profile todo up -d
+
+# --- 4. Stack de monitoreo (Prometheus + Grafana + node_exporter) ------------------
+cd "$REPO_EFT/monitoring"
+cat > .env <<ENV
+GF_ADMIN_PASSWORD=${grafana_admin_password}
+ENV
+docker compose up -d
+
+# --- 5. CloudWatch Agent -------------------------------------------------------------
+# Usa el rol de LabInstanceProfile: no hay llaves de acceso en la instancia.
+CW_DIR=/opt/aws/amazon-cloudwatch-agent
+cp "$REPO_EFT/cloudwatch/amazon-cloudwatch-agent.json" "$CW_DIR/etc/amazon-cloudwatch-agent.json"
+"$CW_DIR/bin/amazon-cloudwatch-agent-ctl" -a fetch-config -m ec2 -s \
+  -c "file:$CW_DIR/etc/amazon-cloudwatch-agent.json"
+
+# --- 6. Atajo para la simulacion ----------------------------------------------------------
+# Deja el token exportado en cada sesion SSH (lo exige simular_incidente.py).
+echo "export ANDYS_ADMIN_TOKEN=${admin_token}" >> "$HOME_DIR/.bashrc"
+
+chown -R ec2-user:ec2-user "$HOME_DIR"
+echo "EFT lista: entorno del caso, monitoreo y CloudWatch Agent en ejecucion."

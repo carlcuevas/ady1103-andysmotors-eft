@@ -1,0 +1,88 @@
+# =============================================================================
+# docker-compose.yml - Stack Open Source de monitoreo de AndysMotors (EFT)
+# =============================================================================
+# Tres contenedores: Prometheus (recoleccion y reglas), Grafana (visualizacion)
+# y node_exporter (metricas del host EC2).
+#
+# DECISION DE RED: network_mode "host" en los tres servicios.
+#   Si Prometheus corriera en la red bridge de Docker, "localhost" seria el
+#   propio contenedor y no veria los /metrics de las plataformas (8081-8086) ni
+#   de HAProxy (8404). Con red host, localhost es la instancia EC2 y los
+#   targets quedan con la misma direccion que documenta el docente.
+#   Alternativas descartadas: IP privada de la instancia (cambia si se recrea)
+#   y unirse a la red "andys" del caso (acopla el monitoreo al compose ajeno).
+#
+# Puertos que quedan escuchando en la instancia:
+#   9090 Prometheus · 3000 Grafana · 9100 node_exporter
+#
+# Uso:  docker compose up -d      (desde esta carpeta)
+# =============================================================================
+
+services:
+  prometheus:
+    # Version fija (la misma de la EP2) para que las reglas se comporten igual.
+    image: prom/prometheus:v2.53.0
+    container_name: eft-prometheus
+    restart: unless-stopped
+    network_mode: host
+    command:
+      # Archivo principal de configuracion (targets y reglas).
+      - --config.file=/etc/prometheus/prometheus.yml
+      # Carpeta de la base de datos de series temporales (TSDB).
+      - --storage.tsdb.path=/prometheus
+      # ROTACION DE DATOS (IL 2.1): se borran los bloques de mas de 15 dias...
+      - --storage.tsdb.retention.time=15d
+      # ...o antes, si la TSDB supera 2 GB (tope duro de disco).
+      - --storage.tsdb.retention.size=2GB
+      # Permite recargar la configuracion con POST /-/reload sin reiniciar.
+      - --web.enable-lifecycle
+    volumes:
+      # Configuracion y reglas montadas en solo lectura desde el repositorio.
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/rules:/etc/prometheus/rules:ro
+      # Volumen con nombre: los datos sobreviven a reinicios del contenedor.
+      - prometheus_data:/prometheus
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    container_name: eft-grafana
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      # Usuario administrador; la clave viene del archivo .env que escribe el
+      # user_data (nunca se sube al repositorio).
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_ADMIN_PASSWORD:?definir GF_ADMIN_PASSWORD en .env}
+      # Zona horaria de los paneles: la del negocio (Chile continental).
+      GF_DATE_FORMATS_DEFAULT_TIMEZONE: America/Santiago
+      # Sin registro de usuarios ni acceso anonimo.
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      # Permite refresco cada 5 s en los paneles durante la grabacion de GIF.
+      GF_DASHBOARDS_MIN_REFRESH_INTERVAL: 5s
+    volumes:
+      # Datasource y dashboards provisionados como codigo (se cargan solos).
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.1
+    container_name: eft-node-exporter
+    restart: unless-stopped
+    network_mode: host
+    # Ve los procesos del host para las metricas de carga.
+    pid: host
+    command:
+      # Lee el sistema de archivos del host montado en /host.
+      - --path.rootfs=/host
+      # Ignora sistemas de archivos virtuales de Docker para no inflar series.
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run|var/lib/docker/.+)($$|/)
+    volumes:
+      - /:/host:ro,rslave
+
+volumes:
+  prometheus_data:
+  grafana_data:

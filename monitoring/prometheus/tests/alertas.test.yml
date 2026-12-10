@@ -1,0 +1,86 @@
+# =============================================================================
+# alertas.test.yml - Pruebas unitarias de las reglas de alerta (promtool)
+# =============================================================================
+# Simula series de tiempo con el comportamiento de cada falla del incidente y
+# verifica que la alerta correspondiente se dispare (y que NO se dispare en
+# operacion normal). Ejecutar desde monitoring/prometheus:
+#
+#   promtool test rules tests/alertas.test.yml
+# =============================================================================
+
+rule_files:
+  - ../rules/andysmotors.rules.yml
+
+# Una muestra cada 15 s, igual que el scrape real.
+evaluation_interval: 15s
+
+tests:
+  # --- agenda_silenciosa: solicitados sube, confirmados se queda plano -------
+  - interval: 15s
+    input_series:
+      # 10 agendamientos por intervalo durante 5 min (operacion normal) ...
+      - series: 'agendamientos_solicitados_total{servicio="agenda", sucursal="Maipu"}'
+        values: '0+10x40'
+      # ... confirmados sigue a solicitados 5 min y luego se congela (falla).
+      - series: 'agendamientos_confirmados_total{servicio="agenda", sucursal="Maipu"}'
+        values: '0+10x20 200x20'
+    alert_rule_test:
+      # Minuto 4: operacion normal, sin alerta.
+      - eval_time: 4m
+        alertname: AgendaExitoBajoSLO
+        exp_alerts: []
+      # Minuto 8: confirmados plano desde el minuto 5 -> alerta critica.
+      - eval_time: 8m
+        alertname: AgendaExitoBajoSLO
+        exp_alerts:
+          - exp_labels:
+              severidad: critica
+              escenario: agenda_silenciosa
+            exp_annotations:
+              resumen: "Agenda guarda 0% de los agendamientos (SLO 99 %)"
+              impacto: "Cada agendamiento no guardado = CLP 279.720 de valor esperado (post-mortem 4.2)"
+
+  # --- crm_huerfano: creadas sube, vinculadas se congela ----------------------
+  - interval: 15s
+    input_series:
+      - series: 'oportunidades_creadas_total{servicio="crm"}'
+        values: '0+5x40'
+      - series: 'oportunidades_vinculadas_total{servicio="crm"}'
+        values: '0+5x20 100x20'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: CRMOportunidadesSinCliente
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: CRMOportunidadesSinCliente
+        exp_alerts:
+          - exp_labels:
+              severidad: alta
+              escenario: crm_huerfano
+            exp_annotations:
+              resumen: "Solo 0% de las oportunidades tiene cliente"
+              impacto: "Cada oportunidad sin cliente = CLP 186.480 de valor esperado"
+
+  # --- gateway_rechazos: rechazo pasa de 4 % a 45 % -----------------------------
+  - interval: 15s
+    input_series:
+      # 100 pagos por intervalo: 4 rechazados (4 %) y luego 45 (45 %).
+      - series: 'pagos_total{servicio="pagos", resultado="aprobado"}'
+        values: '0+96x20 1920+55x20'
+      - series: 'pagos_total{servicio="pagos", resultado="rechazado"}'
+        values: '0+4x20 80+45x20'
+    alert_rule_test:
+      # Normal (4 %): sin alerta.
+      - eval_time: 4m
+        alertname: PagosTasaRechazoAlta
+        exp_alerts: []
+      # Rechazo en 45 % por mas de 2 minutos: alerta.
+      - eval_time: 9m
+        alertname: PagosTasaRechazoAlta
+        exp_alerts:
+          - exp_labels:
+              severidad: alta
+              escenario: gateway_rechazos
+            exp_annotations:
+              resumen: "Rechazo de pagos en 45% (normal 4 %)"
+              impacto: "Cada pago fallido sobre el 4 % = 22 % x CLP 1.132.200"

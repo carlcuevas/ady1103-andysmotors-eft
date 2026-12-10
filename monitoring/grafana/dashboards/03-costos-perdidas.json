@@ -1,0 +1,804 @@
+{
+  "uid": "andys-costos",
+  "title": "AndysMotors · 3 · Costos y Pérdidas (gerencia y finanzas)",
+  "description": "AC-3 del post-mortem: pérdida en CLP en tiempo real junto al costo de observar.",
+  "tags": [
+    "andysmotors",
+    "eft",
+    "finops"
+  ],
+  "timezone": "browser",
+  "editable": true,
+  "graphTooltip": 1,
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": {
+    "from": "now-90m",
+    "to": "now"
+  },
+  "timepicker": {
+    "refresh_intervals": [
+      "5s",
+      "10s",
+      "30s",
+      "1m",
+      "5m"
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "type": "constant",
+        "name": "valor_agendamiento",
+        "query": "279720",
+        "label": "Valor esperado de 1 agendamiento perdido (CLP) = 1.332.000 x 21 %",
+        "description": "Valor esperado de 1 agendamiento perdido (CLP) = 1.332.000 x 21 %",
+        "hide": 2,
+        "skipUrlSync": false
+      },
+      {
+        "type": "constant",
+        "name": "valor_oportunidad",
+        "query": "186480",
+        "label": "Valor esperado de 1 oportunidad sin cliente (CLP) = 1.332.000 x 14 %",
+        "description": "Valor esperado de 1 oportunidad sin cliente (CLP) = 1.332.000 x 14 %",
+        "hide": 2,
+        "skipUrlSync": false
+      },
+      {
+        "type": "constant",
+        "name": "valor_reserva",
+        "query": "1132200",
+        "label": "Valor esperado de 1 reserva no pagada (CLP) = 1.332.000 x 85 %",
+        "description": "Valor esperado de 1 reserva no pagada (CLP) = 1.332.000 x 85 %",
+        "hide": 2,
+        "skipUrlSync": false
+      },
+      {
+        "type": "constant",
+        "name": "tasa_rechazo_normal",
+        "query": "0.04",
+        "label": "Tasa normal de rechazo del proveedor de pagos",
+        "description": "Tasa normal de rechazo del proveedor de pagos",
+        "hide": 2,
+        "skipUrlSync": false
+      },
+      {
+        "type": "constant",
+        "name": "prob_abandono",
+        "query": "0.22",
+        "label": "Probabilidad de que el cliente abandone tras un pago fallido (post-mortem 4.3)",
+        "description": "Probabilidad de que el cliente abandone tras un pago fallido (post-mortem 4.3)",
+        "hide": 2,
+        "skipUrlSync": false
+      },
+      {
+        "type": "constant",
+        "name": "usd_clp",
+        "query": "950",
+        "label": "Tipo de cambio de referencia (CLP por USD)",
+        "description": "Tipo de cambio de referencia (CLP por USD)",
+        "hide": 2,
+        "skipUrlSync": false
+      },
+      {
+        "type": "constant",
+        "name": "costo_obs_mensual_usd",
+        "query": "304.5",
+        "label": "Costo mensual proyectado de la observabilidad en producción (USD), finops/proyeccion.md",
+        "description": "Costo mensual proyectado de la observabilidad en producción (USD), finops/proyeccion.md",
+        "hide": 2,
+        "skipUrlSync": false
+      },
+      {
+        "type": "constant",
+        "name": "agendamientos_min_pm",
+        "query": "1.748",
+        "label": "Agendamientos perdidos por minuto en el incidente real: 486 / 278 min",
+        "description": "Agendamientos perdidos por minuto en el incidente real: 486 / 278 min",
+        "hide": 2,
+        "skipUrlSync": false
+      }
+    ]
+  },
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "text",
+      "title": "Cómo se calcula",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "**¿Cuánto dinero estamos perdiendo ahora y cuanto cuesta evitarlo?** Valores del post-mortem (4.2): visita no guardada = **CLP 279.720** · oportunidad sin cliente = **CLP 186.480** · pago fallido sobre el 4 % normal = 22 % de abandono x **CLP 1.132.200**. Costo de la observabilidad en producción = **USD 304,50/mes** (CLP 3,47 millones al año, finops/proyeccion.md). Semáforo de la pérdida: verde = 0 · naranjo = hay pérdida · rojo = ya se perdió más de lo que cuesta un año de observabilidad. *Nota: en la simulación el generador produce ~60 agendamientos por minuto (el incidente real tuvo 1,75), así que los montos demuestran la valorización de cada evento, no una estimación del incidente; la proyección usa las cifras del post-mortem.*"
+      }
+    },
+    {
+      "id": 2,
+      "type": "row",
+      "title": "Pérdida en pesos",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Pérdida estimada en el período (CLP)",
+      "description": "Suma de las tres pérdidas en el rango de tiempo elegido (arriba a la derecha).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-eft"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 8,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-eft"
+          },
+          "expr": "(clamp_min(sum(increase(agendamientos_solicitados_total[$__range])) - sum(increase(agendamientos_confirmados_total[$__range])), 0) * $valor_agendamiento) + (clamp_min(sum(increase(oportunidades_creadas_total[$__range])) - sum(increase(oportunidades_vinculadas_total[$__range])), 0) * $valor_oportunidad) + (clamp_min((sum(increase(pagos_total{resultado=~\"rechazado|error\"}[$__range])) or vector(0)) - $tasa_rechazo_normal * sum(increase(pagos_total[$__range])), 0) * $prob_abandono * $valor_reserva)",
+          "legendFormat": "Pérdida total",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "prefix:CLP ",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 3471277
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value_and_name",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Dinero que se pierde por minuto, por causa (CLP por minuto)",
+      "description": "Ritmo de pérdida en cada minuto. Barras apiladas: la altura total es la pérdida por minuto.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-eft"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 5,
+        "w": 16,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-eft"
+          },
+          "expr": "clamp_min(sum(increase(agendamientos_solicitados_total[1m])) - sum(increase(agendamientos_confirmados_total[1m])), 0) * $valor_agendamiento",
+          "legendFormat": "Visitas no guardadas",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-eft"
+          },
+          "expr": "clamp_min(sum(increase(oportunidades_creadas_total[1m])) - sum(increase(oportunidades_vinculadas_total[1m])), 0) * $valor_oportunidad",
+          "legendFormat": "Oportunidades sin cliente",
+          "range": true,
+          "instant": false
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-eft"
+          },
+          "expr": "clamp_min((sum(increase(pagos_total{resultado=~\"rechazado|error\"}[1m])) or vector(0)) - $tasa_rechazo_normal * sum(increase(pagos_total[1m])), 0) * $prob_abandono * $valor_reserva",
+          "legendFormat": "Pagos fallidos (sobre el 4 % normal)",
+          "range": true,
+          "instant": false
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "prefix:CLP ",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 489000
+              }
+            ]
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "mappings": [],
+          "decimals": 0,
+          "min": 0,
+          "custom": {
+            "axisLabel": "CLP por minuto",
+            "axisPlacement": "left",
+            "drawStyle": "bars",
+            "lineWidth": 2,
+            "fillOpacity": 40,
+            "gradientMode": "none",
+            "showPoints": "never",
+            "spanNulls": true,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Visitas no guardadas"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Oportunidades sin cliente"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "purple"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Pagos fallidos (sobre el 4 % normal)"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "bottom",
+          "calcs": [
+            "lastNotNull",
+            "max"
+          ]
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "bargauge",
+      "title": "Pérdida por causa en el período (CLP)",
+      "description": "Qué falla explica la mayor parte de la pérdida: orienta dónde actuar primero.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-eft"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-eft"
+          },
+          "expr": "clamp_min(sum(increase(agendamientos_solicitados_total[$__range])) - sum(increase(agendamientos_confirmados_total[$__range])), 0) * $valor_agendamiento",
+          "legendFormat": "Visitas no guardadas",
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "B",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-eft"
+          },
+          "expr": "clamp_min(sum(increase(oportunidades_creadas_total[$__range])) - sum(increase(oportunidades_vinculadas_total[$__range])), 0) * $valor_oportunidad",
+          "legendFormat": "Oportunidades sin cliente",
+          "range": false,
+          "instant": true
+        },
+        {
+          "refId": "C",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-eft"
+          },
+          "expr": "clamp_min((sum(increase(pagos_total{resultado=~\"rechazado|error\"}[$__range])) or vector(0)) - $tasa_rechazo_normal * sum(increase(pagos_total[$__range])), 0) * $prob_abandono * $valor_reserva",
+          "legendFormat": "Pagos fallidos",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "prefix:CLP ",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 1000000
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "orientation": "horizontal",
+        "displayMode": "gradient",
+        "showUnfilled": true,
+        "valueMode": "color"
+      }
+    },
+    {
+      "id": 6,
+      "type": "row",
+      "title": "Inversión anual en observabilidad vs. un solo incidente",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
+        "h": 1
+      },
+      "panels": []
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "Costo de la observabilidad durante el mismo período (CLP)",
+      "description": "Costo mensual proyectado (USD 304,50) prorrateado a los segundos del rango elegido.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-eft"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-eft"
+          },
+          "expr": "vector($costo_obs_mensual_usd * $usd_clp * $__range_s / 2592000)",
+          "legendFormat": "Costo",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "prefix:CLP ",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value_and_name",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Pérdida / costo de observar (veces)",
+      "description": "Cuántas veces la pérdida del período supera lo que cuesta observar ese mismo período.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-eft"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 12,
+        "w": 6,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-eft"
+          },
+          "expr": "((clamp_min(sum(increase(agendamientos_solicitados_total[$__range])) - sum(increase(agendamientos_confirmados_total[$__range])), 0) * $valor_agendamiento) + (clamp_min(sum(increase(oportunidades_creadas_total[$__range])) - sum(increase(oportunidades_vinculadas_total[$__range])), 0) * $valor_oportunidad) + (clamp_min((sum(increase(pagos_total{resultado=~\"rechazado|error\"}[$__range])) or vector(0)) - $tasa_rechazo_normal * sum(increase(pagos_total[$__range])), 0) * $prob_abandono * $valor_reserva)) / vector($costo_obs_mensual_usd * $usd_clp * $__range_s / 2592000)",
+          "legendFormat": "Veces",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "x",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 1
+              },
+              {
+                "color": "red",
+                "value": 10
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value_and_name",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Costo anual de la observabilidad (CLP)",
+      "description": "USD 304,50 al mes x 12 x CLP 950.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-eft"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-eft"
+          },
+          "expr": "vector(($costo_obs_mensual_usd * 12 * $usd_clp))",
+          "legendFormat": "Costo anual",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "prefix:CLP ",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value_and_name",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 10,
+      "type": "stat",
+      "title": "Minutos de 'agenda silenciosa' que pagan un año de observabilidad",
+      "description": "Costo anual / pérdida por minuto del incidente real (1,748 visitas x CLP 279.720 = CLP 489.007/min).",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-eft"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 19,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-eft"
+          },
+          "expr": "vector(($costo_obs_mensual_usd * 12 * $usd_clp) / ($agendamientos_min_pm * $valor_agendamiento))",
+          "legendFormat": "Minutos",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "decimals": 1
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value_and_name",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "Impacto directo del incidente INC-2026-1114 (CLP)",
+      "description": "Post-mortem 4.3: CLP 154.843.440 en 4 h 38 min sin ninguna alerta.",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus-eft"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 19,
+        "w": 8,
+        "h": 6
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus-eft"
+          },
+          "expr": "vector(154843440)",
+          "legendFormat": "Incidente real",
+          "range": false,
+          "instant": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "prefix:CLP ",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "textMode": "value_and_name",
+        "orientation": "auto"
+      }
+    }
+  ]
+}

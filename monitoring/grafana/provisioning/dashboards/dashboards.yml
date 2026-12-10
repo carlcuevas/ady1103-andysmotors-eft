@@ -1,0 +1,24 @@
+# =============================================================================
+# dashboards.yml - Carga automatica de los 3 dashboards desde archivos JSON
+# =============================================================================
+
+# Version del formato de provisioning de Grafana.
+apiVersion: 1
+
+providers:
+  # Nombre interno del proveedor de dashboards.
+  - name: andysmotors-eft
+    # Carpeta de Grafana donde aparecen los dashboards.
+    folder: AndysMotors - EFT
+    # Origen: archivos en disco.
+    type: file
+    # Permite editar en la interfaz para probar, pero el cambio definitivo se
+    # hace en el JSON del repositorio (dashboards como codigo).
+    allowUiUpdates: true
+    # Si se borra un JSON del repositorio, el dashboard tambien se borra.
+    disableDeletion: false
+    # Cada 30 s Grafana relee los JSON (un git pull se refleja sin reiniciar).
+    updateIntervalSeconds: 30
+    options:
+      # Carpeta montada por docker-compose con los JSON del repositorio.
+      path: /etc/grafana/dashboards

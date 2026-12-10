@@ -1,0 +1,21 @@
+# Terraform: estado, plugins y variables con claves (nunca al repositorio)
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/terraform.tfvars
+terraform/.terraform.tfstate.lock.info
+terraform/crash.log
+
+# Claves del stack de monitoreo generadas en la instancia
+monitoring/.env
+
+# Ensayos (la evidencia final va en evidencias/bitacora)
+evidencias/ensayo/
+
+# Python
+__pycache__/
+*.pyc
+
+# Sistema operativo
+.DS_Store
+Thumbs.db

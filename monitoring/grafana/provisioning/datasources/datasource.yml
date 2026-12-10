@@ -1,0 +1,31 @@
+# =============================================================================
+# datasource.yml - Fuente de datos de Grafana provisionada como codigo
+# =============================================================================
+# Grafana la crea sola al arrancar: no hay configuracion manual que pueda
+# quedar distinta entre sesiones del laboratorio.
+# =============================================================================
+
+# Version del formato de provisioning de Grafana.
+apiVersion: 1
+
+datasources:
+  # Nombre visible en Grafana.
+  - name: Prometheus
+    # Tipo de fuente de datos.
+    type: prometheus
+    # UID fijo: los dashboards JSON lo referencian, asi no se rompen al importar.
+    uid: prometheus-eft
+    # Grafana hace las consultas desde el servidor (no desde el navegador).
+    access: proxy
+    # Grafana usa network_mode: host, por eso Prometheus esta en localhost.
+    url: http://localhost:9090
+    # Fuente por defecto de los paneles nuevos.
+    isDefault: true
+    # Bloqueada en la interfaz: el cambio se hace en este archivo (como codigo).
+    editable: false
+    jsonData:
+      # Igual al scrape_interval: Grafana no pide puntos mas finos que los datos.
+      timeInterval: 15s
+      # Tipo e version del servidor, para que Grafana use las funciones correctas.
+      prometheusType: Prometheus
+      prometheusVersion: 2.53.0

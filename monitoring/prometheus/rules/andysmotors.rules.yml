@@ -1,0 +1,235 @@
+# =============================================================================
+# andysmotors.rules.yml - Reglas de registro y de alerta (SLI y SLO)
+# =============================================================================
+# REGISTRO: precalculan los SLI cada 15 s. Es la optimizacion de PromQL del
+#   encargo: los dashboards consultan una serie ya agregada en vez de recalcular
+#   histogram_quantile sobre todos los buckets en cada refresco.
+#   Nombres con la convencion nivel:metrica:operaciones.
+# ALERTA: traducen los umbrales del README (seccion 4.3) a condiciones
+#   evaluables. Se ven en Prometheus (Alerts) y en el panel "Alertas activas"
+#   del dashboard de Infraestructura.
+#
+# Ventanas de 1 minuto: la simulacion comprime el tiempo x6, asi que 1 minuto
+# real = 6 minutos del incidente. Con scrape de 15 s, [1m] tiene 4 muestras.
+#
+# Se excluyen /health y /metrics de los SLI: son peticiones de los health
+# checks y de Prometheus, no de clientes (inflarian la disponibilidad).
+#
+# Validacion:  promtool check rules andysmotors.rules.yml
+# =============================================================================
+
+groups:
+  # ===========================================================================
+  # 1. SLI tecnicos (RED) por plataforma
+  # ===========================================================================
+  - name: andysmotors-sli-tecnicos
+    # Frecuencia de evaluacion del grupo (igual al scrape).
+    interval: 15s
+    rules:
+      # Trafico de clientes por plataforma, en peticiones por segundo.
+      - record: servicio:http_requests:rate1m
+        expr: |
+          sum by (servicio) (
+            rate(http_requests_total{route!~"/health|/metrics"}[1m])
+          )
+
+      # Fraccion de respuestas 5xx por plataforma (0 a 1).
+      # "or ... * 0" devuelve 0 cuando una plataforma no tiene ningun 5xx:
+      # sin esto la serie desapareceria en vez de valer 0.
+      - record: servicio:http_errores_5xx:ratio_rate1m
+        expr: |
+          (
+            sum by (servicio) (rate(http_requests_total{status_code=~"5..", route!~"/health|/metrics"}[1m]))
+            or
+            servicio:http_requests:rate1m * 0
+          )
+          /
+          servicio:http_requests:rate1m
+
+      # SLI de disponibilidad tecnica por plataforma (SLO >= 99,5 %).
+      - record: servicio:disponibilidad:ratio1m
+        expr: 1 - servicio:http_errores_5xx:ratio_rate1m
+
+      # SLI de disponibilidad de TODA la plataforma (lo que mide el post-mortem).
+      - record: plataforma:disponibilidad:ratio1m
+        expr: |
+          1 - (
+            (sum(rate(http_requests_total{status_code=~"5..", route!~"/health|/metrics"}[1m])) or vector(0))
+            /
+            sum(rate(http_requests_total{route!~"/health|/metrics"}[1m]))
+          )
+
+      # SLI de latencia: p95 por plataforma en segundos (SLO <= 2 s, SLA <= 3 s).
+      # Optimizacion: se agrega por (le, servicio) ANTES del cuantil; agregar
+      # despues seria matematicamente incorrecto y mas costoso.
+      - record: servicio:latencia_p95:seconds1m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, servicio) (
+              rate(http_request_duration_seconds_bucket{route!~"/health|/metrics"}[1m])
+            )
+          )
+
+      # p95 de lo que tarda CADA dependencia en responder (otra plataforma o el
+      # proveedor externo). Aisla la causa: si sube destino="gateway-externo"
+      # el problema es del proveedor, no de nuestra infraestructura.
+      - record: destino:dependencia_latencia_p95:seconds1m
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le, destino) (
+              rate(dependencia_request_duration_seconds_bucket[1m])
+            )
+          )
+
+  # ===========================================================================
+  # 2. SLI de negocio (lo que el post-mortem no pudo ver)
+  # ===========================================================================
+  - name: andysmotors-sli-negocio
+    interval: 15s
+    rules:
+      # Exito de negocio de Agenda: confirmados en BD / solicitados (SLO >= 99 %).
+      # Durante agenda_silenciosa vale 0: la API responde 201 sin guardar.
+      - record: negocio:agenda_exito:ratio1m
+        expr: |
+          sum(rate(agendamientos_confirmados_total[1m]))
+          /
+          sum(rate(agendamientos_solicitados_total[1m]))
+
+      # Vinculacion del CRM: oportunidades con cliente / creadas.
+      # Durante crm_huerfano cae a 0: el vendedor no ve a su cliente.
+      - record: negocio:crm_vinculacion:ratio1m
+        expr: |
+          sum(rate(oportunidades_vinculadas_total[1m]))
+          /
+          sum(rate(oportunidades_creadas_total[1m]))
+
+      # Tasa de rechazo de pagos (normal 4 %, incidente 45 %).
+      # "or vector(0)": antes del primer rechazo la serie aun no existe.
+      - record: negocio:pagos_rechazo:ratio1m
+        expr: |
+          (sum(rate(pagos_total{resultado="rechazado"}[1m])) or vector(0))
+          /
+          sum(rate(pagos_total[1m]))
+
+      # Tasa de pagos fallidos (rechazados + error): base de la perdida en CLP.
+      - record: negocio:pagos_fallidos:ratio1m
+        expr: |
+          (sum(rate(pagos_total{resultado=~"rechazado|error"}[1m])) or vector(0))
+          /
+          sum(rate(pagos_total[1m]))
+
+  # ===========================================================================
+  # 3. Infraestructura de la instancia EC2 (node_exporter)
+  # ===========================================================================
+  - name: andysmotors-infraestructura
+    interval: 15s
+    rules:
+      # Uso de CPU de la instancia (0 a 1): 1 menos la fraccion de tiempo ociosa,
+      # promediada entre los nucleos.
+      - record: instancia:cpu_uso:ratio1m
+        expr: 1 - avg(rate(node_cpu_seconds_total{mode="idle"}[1m]))
+
+      # Memoria usada (0 a 1) a partir de la memoria disponible real.
+      - record: instancia:memoria_uso:ratio
+        expr: 1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)
+
+  # ===========================================================================
+  # 4. Alertas (umbrales del README 4.3; severidad = prioridad del runbook)
+  # ===========================================================================
+  - name: andysmotors-alertas
+    interval: 15s
+    rules:
+      # --- Negocio ------------------------------------------------------------
+      - alert: AgendaExitoBajoSLO
+        # Exito de agenda bajo el SLO del 99 % durante 1 minuto (6 del incidente).
+        expr: negocio:agenda_exito:ratio1m < 0.99
+        for: 1m
+        labels:
+          severidad: critica
+          escenario: agenda_silenciosa
+        annotations:
+          resumen: "Agenda guarda {{ $value | humanizePercentage }} de los agendamientos (SLO 99 %)"
+          impacto: "Cada agendamiento no guardado = CLP 279.720 de valor esperado (post-mortem 4.2)"
+
+      - alert: CRMOportunidadesSinCliente
+        # Menos del 99 % de las oportunidades queda con cliente asociado.
+        expr: negocio:crm_vinculacion:ratio1m < 0.99
+        for: 1m
+        labels:
+          severidad: alta
+          escenario: crm_huerfano
+        annotations:
+          resumen: "Solo {{ $value | humanizePercentage }} de las oportunidades tiene cliente"
+          impacto: "Cada oportunidad sin cliente = CLP 186.480 de valor esperado"
+
+      - alert: PagosTasaRechazoAlta
+        # Rechazo sobre 15 % (casi 4 veces el 4 % normal) por 2 minutos seguidos.
+        expr: negocio:pagos_rechazo:ratio1m > 0.15
+        for: 2m
+        labels:
+          severidad: alta
+          escenario: gateway_rechazos
+        annotations:
+          resumen: "Rechazo de pagos en {{ $value | humanizePercentage }} (normal 4 %)"
+          impacto: "Cada pago fallido sobre el 4 % = 22 % x CLP 1.132.200"
+
+      # --- Latencia -------------------------------------------------------------
+      - alert: LatenciaDegradada
+        # Alerta TEMPRANA: p95 sobre 500 ms (25 % del SLO) en las plataformas
+        # que solo dependen de la base de datos, cuya latencia normal es < 10 ms.
+        # Se excluyen pagos y gateway: su latencia base ya ronda 0,4-0,5 s por
+        # el proveedor externo y dispararian falsas alarmas (medido en la prueba).
+        expr: servicio:latencia_p95:seconds1m{servicio=~"stock|agenda|crm"} > 0.5
+        for: 1m
+        labels:
+          severidad: media
+          escenario: db_lenta
+        annotations:
+          resumen: "p95 de {{ $labels.servicio }} en {{ $value | humanizeDuration }} (alerta temprana 0,5 s)"
+
+      - alert: LatenciaSobreSLO
+        # p95 sobre el SLO de 2 s.
+        expr: servicio:latencia_p95:seconds1m > 2
+        for: 1m
+        labels:
+          severidad: alta
+        annotations:
+          resumen: "p95 de {{ $labels.servicio }} en {{ $value | humanizeDuration }} (SLO 2 s)"
+
+      - alert: LatenciaSobreSLA
+        # p95 sobre el SLA de 3 s: incumplimiento comprometido con el cliente.
+        expr: servicio:latencia_p95:seconds1m > 3
+        for: 1m
+        labels:
+          severidad: critica
+        annotations:
+          resumen: "p95 de {{ $labels.servicio }} en {{ $value | humanizeDuration }} (SLA 3 s)"
+
+      - alert: ProveedorPagosLento
+        # El proveedor externo tarda mas de 3 s (aisla la causa de pagos lentos).
+        expr: destino:dependencia_latencia_p95:seconds1m{destino="gateway-externo"} > 3
+        for: 1m
+        labels:
+          severidad: alta
+          escenario: gateway_lento
+        annotations:
+          resumen: "El proveedor de pagos responde en {{ $value | humanizeDuration }} (p95)"
+
+      # --- Disponibilidad y salud del monitoreo -------------------------------
+      - alert: DisponibilidadBajoSLO
+        # Disponibilidad de toda la plataforma bajo 99,5 % durante 2 minutos.
+        expr: plataforma:disponibilidad:ratio1m < 0.995
+        for: 2m
+        labels:
+          severidad: alta
+        annotations:
+          resumen: "Disponibilidad de la plataforma en {{ $value | humanizePercentage }} (SLO 99,5 %)"
+
+      - alert: TargetCaido
+        # Un target dejo de responder: sin datos, ningun panel es confiable.
+        expr: up == 0
+        for: 1m
+        labels:
+          severidad: alta
+        annotations:
+          resumen: "El target {{ $labels.instance }} ({{ $labels.job }}) no responde"
