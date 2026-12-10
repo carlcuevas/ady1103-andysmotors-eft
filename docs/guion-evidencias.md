@@ -16,7 +16,7 @@ La defensa es **sin consola en vivo**, así que lo que no quede grabado aquí no
 | A4 | Status > Targets con los 9 targets **UP** | `http://IP:9090/targets` | `capturas/prom-1-targets.png` |
 | A5 | Suscripción SNS **confirmada** (no "PendingConfirmation") | SNS > Temas > andysmotors-alertas | `capturas/alarma-4-suscripcion.png` |
 | A6 | Las 5 alarmas en **OK** (o datos insuficientes) | CloudWatch > Alarmas | `capturas/alarma-0-ok.png` |
-| A7 | Los 12 filtros métricos del Log Group | CloudWatch > Grupos de registros > /andysmotors/plataformas > Filtros de métricas | `capturas/traza-4-filtro.png` |
+| A7 | Los 11 filtros métricos del Log Group | CloudWatch > Grupos de registros > /andysmotors/plataformas > Filtros de métricas | `capturas/traza-4-filtro.png` |
 | A8 | Log Group con los 6 Log Streams y la retención de 7 días | CloudWatch > Grupos de registros | `capturas/logs-0-log-group.png` |
 | A9 | Estado del agente (`amazon-cloudwatch-agent-ctl -a status`) | Terminal de la instancia | `capturas/traza-2-agente.png` |
 

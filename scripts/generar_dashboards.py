@@ -64,7 +64,7 @@ PARAMETROS = {
     "tasa_rechazo_normal": ("0.04", "Tasa normal de rechazo del proveedor de pagos"),
     "prob_abandono": ("0.22", "Probabilidad de que el cliente abandone tras un pago fallido (post-mortem 4.3)"),
     "usd_clp": ("950", "Tipo de cambio de referencia (CLP por USD)"),
-    "costo_obs_mensual_usd": ("304.5", "Costo mensual proyectado de la observabilidad en producción (USD), finops/proyeccion.md"),
+    "costo_obs_mensual_usd": ("304.2", "Costo mensual proyectado de la observabilidad en producción (USD), finops/proyeccion.md"),
     "agendamientos_min_pm": ("1.748", "Agendamientos perdidos por minuto en el incidente real: 486 / 278 min"),
 }
 
@@ -393,7 +393,7 @@ def costos():
         "**¿Cuánto dinero estamos perdiendo ahora y cuanto cuesta evitarlo?** Valores del post-mortem (4.2): "
         "visita no guardada = **CLP 279.720** · oportunidad sin cliente = **CLP 186.480** · "
         "pago fallido sobre el 4 % normal = 22 % de abandono x **CLP 1.132.200**. "
-        "Costo de la observabilidad en producción = **USD 304,50/mes** (CLP 3,47 millones al año, finops/proyeccion.md). "
+        "Costo de la observabilidad en producción = **USD 304,20/mes** (CLP 3,47 millones al año, finops/proyeccion.md). "
         "Semáforo de la pérdida: verde = 0 · naranjo = hay pérdida · rojo = ya se perdió más de lo que cuesta un año de observabilidad. "
         "*Nota: en la simulación el generador produce ~60 agendamientos por minuto (el incidente real tuvo 1,75), así que los montos "
         "demuestran la valorización de cada evento, no una estimación del incidente; la proyección usa las cifras del post-mortem.*"))
@@ -402,7 +402,7 @@ def costos():
     P.append(stat("Pérdida estimada en el período (CLP)",
                   "Suma de las tres pérdidas en el rango de tiempo elegido (arriba a la derecha).",
                   (0, 5, 8, 7), [tgt(total_rango, "Pérdida total", "A", True)],
-                  "prefix:CLP ", pasos((VERDE, None), (NARANJO, 1), (ROJO, 3471277)), 0, "none"))
+                  "prefix:CLP ", pasos((VERDE, None), (NARANJO, 1), (ROJO, 3467857)), 0, "none"))
     P.append(serie("Dinero que se pierde por minuto, por causa (CLP por minuto)",
                    "Ritmo de pérdida en cada minuto. Barras apiladas: la altura total es la pérdida por minuto.",
                    (8, 5, 16, 7),
@@ -423,7 +423,7 @@ def costos():
 
     P.append(fila("Inversión anual en observabilidad vs. un solo incidente", 18))
     P.append(stat("Costo de la observabilidad durante el mismo período (CLP)",
-                  "Costo mensual proyectado (USD 304,50) prorrateado a los segundos del rango elegido.",
+                  "Costo mensual proyectado (USD 304,20) prorrateado a los segundos del rango elegido.",
                   (12, 12, 6, 6), [tgt(f"vector($costo_obs_mensual_usd * $usd_clp * $__range_s / 2592000)", "Costo", "A", True)],
                   "prefix:CLP ", pasos((AZUL, None)), 0, "none", "value"))
     P.append(stat("Pérdida / costo de observar (veces)",
@@ -431,7 +431,7 @@ def costos():
                   (18, 12, 6, 6),
                   [tgt(f"({total_rango}) / vector($costo_obs_mensual_usd * $usd_clp * $__range_s / 2592000)", "Veces", "A", True)],
                   "x", pasos((VERDE, None), (NARANJO, 1), (ROJO, 10)), 0, "none"))
-    P.append(stat("Costo anual de la observabilidad (CLP)", "USD 304,50 al mes x 12 x CLP 950.",
+    P.append(stat("Costo anual de la observabilidad (CLP)", "USD 304,20 al mes x 12 x CLP 950.",
                   (0, 19, 8, 6), [tgt(f"vector({anual_clp})", "Costo anual", "A", True)],
                   "prefix:CLP ", pasos((AZUL, None)), 0, "none", "value"))
     P.append(stat("Minutos de 'agenda silenciosa' que pagan un año de observabilidad",

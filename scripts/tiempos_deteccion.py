@@ -8,8 +8,10 @@ comparado con las 3 h 08 min (188 min) del post-mortem.
 
 Uso (en CloudShell o en la instancia, despues de la simulacion):
 
-    aws cloudwatch describe-alarm-history --alarm-name-prefix AndysMotors- \\
-        --history-item-type StateUpdate --max-items 200 --output json > evidencias/bitacora/historial_alarmas.json
+    aws cloudwatch describe-alarm-history --region us-east-1 \\
+        --history-item-type StateUpdate --max-items 300 --output json > evidencias/bitacora/historial_alarmas.json
+    (describe-alarm-history no tiene filtro por prefijo; este script ya se
+     queda solo con las alarmas AndysMotors-)
 
     python3 scripts/tiempos_deteccion.py \\
         --bitacora evidencias/bitacora/bitacora_incidente_<fecha>.csv \\

@@ -63,7 +63,7 @@ Este plan de mejora implementa las acciones correctivas AC-1 a AC-7 del post-mor
 | Tiempo hasta detectar (MTTD) | **188 min** (3 h 08 min) | **`<MTTD medido>`** (ver [4.4.5](#445-tiempos-de-detección-medidos)) |
 | Visibilidad del negocio | Ninguna | Agendamientos, oportunidades y pagos en tiempo real |
 | Pérdida en pesos durante la falla | Nadie la podía responder | Dashboard de Costos y Pérdidas en CLP por minuto |
-| Costo de la observabilidad | Sin control | **USD 304,50/mes** en producción, 100 % de los recursos etiquetados |
+| Costo de la observabilidad | Sin control | **USD 304,20/mes** en producción, 100 % de los recursos etiquetados |
 | Retorno | — | Un año de observabilidad (CLP 3,47 millones) se paga con **7,1 minutos** de agenda silenciosa |
 
 ---
@@ -177,7 +177,7 @@ flowchart LR
         LOGS --> CWA
     end
     CWA -- "flush 5 s" --> LG["CloudWatch Logs<br/>/andysmotors/plataformas<br/>6 Log Streams · retención 7 d"]
-    LG --> MF["12 filtros métricos<br/>namespace AndysMotors"]
+    LG --> MF["11 filtros métricos<br/>namespace AndysMotors"]
     LG --> LI["Logs Insights"]
     MF --> AL["5 alarmas (60 s)"]
     MF --> DB["Dashboard unificado<br/>AndysMotors-Incidente-INC-2026-1114"]
@@ -197,8 +197,23 @@ flowchart LR
 
 **Red de los contenedores de monitoreo:** `network_mode: host`. Si Prometheus corriera en la red bridge de Docker, `localhost` sería el propio contenedor y no vería los puertos 8081-8086 ni el 8404. Con red host, los targets tienen la misma dirección que documenta el docente. Se descartaron la IP privada (cambia al recrear la instancia) y unirse a la red del caso (acopla el monitoreo a un compose ajeno).
 
-<!-- EVIDENCIA: captura de la consola EC2 con la instancia Running, t3.medium y sus etiquetas -->
-![Instancia EC2 desplegada](evidencias/capturas/arq-1-ec2.png)
+| Instancia `i-0b052d103f46ceba2` (t3.medium, LabRole, IMDSv2 obligatorio, monitoreo detallado) | Etiquetas de la instancia |
+|---|---|
+| ![Instancia EC2 desplegada](evidencias/capturas/arq-1-ec2.png) | ![Etiquetas de la instancia](evidencias/capturas/arq-1b-ec2-etiquetas.png) |
+
+Verificación posterior al arranque (`./eft/scripts/eft.sh verificar`, 10-12-2026):
+
+```text
+== Contenedores del caso y del monitoreo (deben ser 11) ==
+eft-grafana / eft-prometheus / eft-node-exporter                Up
+andys-stock-api / pagos-api / crm-api / agenda-api / web-api    Up (healthy)
+andys-postgres / andys-gateway-externo                          Up (healthy)
+andys-haproxy                                                   Up
+== Targets de Prometheus ==            9 de 9 'up'
+== Reglas cargadas en Prometheus ==    21 reglas en 4 grupos
+== CloudWatch Agent ==                 "status": "running", "configstatus": "configured"
+== Logs locales que lee el agente ==   agenda, crm, gateway, pagos, stock, web (.log)
+```
 
 ### 4.2 Métricas de infraestructura: exporters y PromQL
 
@@ -217,11 +232,13 @@ Configuración comentada línea por línea en [`monitoring/prometheus/prometheus
 - **Rotación de datos (IL 2.1):** `--storage.tsdb.retention.time=15d` y `--storage.tsdb.retention.size=2GB`, en [`monitoring/docker-compose.yml`](monitoring/docker-compose.yml).
 - **Validación:** `promtool check config` y `promtool check rules` sin advertencias (21 reglas).
 
-<!-- EVIDENCIA: Status > Targets con los 9 targets UP -->
-![Targets de Prometheus UP](evidencias/capturas/prom-1-targets.png)
+| Plataformas (6/6 UP) | haproxy, node y prometheus (3/3 UP) |
+|---|---|
+| ![Targets de Prometheus UP](evidencias/capturas/prom-1-targets.png) | ![Resto de los targets UP](evidencias/capturas/prom-1b-targets.png) |
 
-<!-- EVIDENCIA: panel/consulta "up" durante los 62 minutos de la simulación, sin huecos -->
 ![Ingesta sin caídas: up = 1 durante toda la simulación](evidencias/capturas/prom-2-up-sin-caidas.png)
+
+*Los 9 targets se mantienen en `up = 1` durante toda la corrida final (20:45 a 21:52 UTC): la recolección no tuvo huecos.*
 
 #### 4.2.2 Consultas PromQL para aislar fallas
 
@@ -235,12 +252,20 @@ Detalle completo, con la técnica de optimización de cada una, en [`promql/cons
 | 4 | `1 - avg(rate(node_cpu_seconds_total{mode="idle"}[1m]))` | Saturación desde node_exporter | Demuestra que la CPU **no** explica ninguna falla |
 | 5 | `confirmados / solicitados` | Ratio de contadores de negocio | `agenda_silenciosa`, sin ninguna señal técnica |
 
-<!-- EVIDENCIA: una captura por consulta, en Prometheus > Graph, con el rango de la simulación -->
-| Consulta 1 | Consulta 2 | Consulta 3 |
+Capturas de la corrida final, en Prometheus > Graph con rango de 1 h 10 min terminado a las 21:52 UTC (eje horizontal en UTC; Chile = UTC-3):
+
+| Consulta 1: errores 5xx | Consulta 2: p95 por plataforma | Consulta 3: p95 de las dependencias |
 |---|---|---|
-| ![](evidencias/capturas/promql-1-errores.png) | ![](evidencias/capturas/promql-2-p95.png) | ![](evidencias/capturas/promql-3-dependencias.png) |
-| **Consulta 4** | **Consulta 5** | |
-| ![](evidencias/capturas/promql-4-cpu.png) | ![](evidencias/capturas/promql-5-agenda.png) | |
+| ![](evidencias/capturas/promql-1-errores-5xx.png) | ![](evidencias/capturas/promql-2-latencia-p95.png) | ![](evidencias/capturas/promql-3-dependencias.png) |
+| **Consulta 4: CPU de la instancia** | **Consulta 5: éxito de Agenda** | |
+| ![](evidencias/capturas/promql-4-cpu.png) | ![](evidencias/capturas/promql-5-exito-agenda.png) | |
+
+Lo que muestran:
+1. **Errores 5xx casi en cero** todo el tiempo (picos esporádicos bajo 7 % solo en pagos y gateway): las fallas fueron silenciosas para la métrica clásica de errores.
+2. **Pagos sube a ~9,6 s** entre 21:14 y 21:38 (`gateway_lento`); **web ~2 s** y **stock/CRM ~1 s** entre 21:08 y 21:36 (`db_lenta`).
+3. Aísla la causa: **gateway-externo ~9,6 s** (el proveedor) frente a **stock-api/crm-api ~1 s** (la base de datos).
+4. La **CPU nunca pasa del 15 %**. Subió de ~9 % a ~14 % a las 21:03 con el tráfico de la campaña, no con las fallas, y nunca se acercó al umbral de 80 % de la única alarma que existía el 14 de noviembre.
+5. **El éxito de Agenda cae de 1,0 a 0 a las 20:59 y vuelve a 1,0 a las 21:45**: la falla exacta que nadie vio el 14 de noviembre.
 
 #### 4.2.3 Reglas de registro y de alerta
 
@@ -259,7 +284,7 @@ Antes de usar el Learner Lab, la configuración se validó en una réplica local
 | Con `db_lenta`, el p95 del sitio web llegó a **~1,8 s**, bajo el SLO de 2 s (como el 1,9 s del post-mortem), mientras stock y CRM llegaron a ~1 s | Respaldó la **alerta temprana en 0,5 s**: un umbral en el SLO no habría sonado |
 | En operación normal el p95 de pagos ronda **0,48 s** por la latencia base del proveedor | La alerta temprana de latencia se limitó a stock, agenda y CRM para evitar falsas alarmas en pagos |
 | En operación normal el rechazo de pagos por minuto varió entre **0 % y 8 %** (pocos pagos por minuto); con `gateway_rechazos` subió a **41-48 %** | Respaldó el umbral de **15 % durante 2 minutos**: por sobre el ruido normal y muy por debajo de la falla |
-| Los patrones de los 12 filtros métricos, probados contra los logs reales con `scripts/probar_filtros.py`, contaron cada evento esperado. Emulando la evaluación de las 5 alarmas por minuto, **las 5 fallas habrían alarmado** | Se excluyeron `/health` y `/metrics` de los filtros de disponibilidad, porque inflaban el total |
+| Los patrones de los 11 filtros métricos, probados contra los logs reales con `scripts/probar_filtros.py`, contaron cada evento esperado. Emulando la evaluación de las 5 alarmas por minuto, **las 5 fallas habrían alarmado** | Se excluyeron `/health` y `/metrics` de los filtros de disponibilidad, porque inflaban el total |
 
 ### 4.3 Instrumentación y logs
 
@@ -272,12 +297,11 @@ Configuración en [`cloudwatch/amazon-cloudwatch-agent.json`](cloudwatch/amazon-
 - Memoria y disco en el namespace `CWAgent`, que EC2 no mide por sí solo.
 - Sin llaves: el agente usa el rol de `LabInstanceProfile` por IMDSv2.
 
-<!-- EVIDENCIA: Log Group con los 6 Log Streams y la retención visible -->
-![Log Group con 6 Log Streams](evidencias/capturas/logs-0-log-group.png)
+![Log Group /andysmotors/plataformas: retención de 1 semana y 11 filtros métricos](evidencias/capturas/traza-4-filtro.png)
 
 #### 4.3.2 Métricas personalizadas del negocio (filtros métricos)
 
-Los 12 filtros están en [`terraform/cloudwatch.tf`](terraform/cloudwatch.tf) y crean métricas en el namespace `AndysMotors` (valor 1 por evento, 0 por defecto para que la serie sea continua):
+Los 11 filtros están en [`terraform/cloudwatch.tf`](terraform/cloudwatch.tf) y crean métricas en el namespace `AndysMotors` (valor 1 por evento, 0 por defecto para que la serie sea continua):
 
 | Métrica | Patrón (resumen) | Falla |
 |---|---|---|
@@ -303,8 +327,21 @@ Según la advertencia del docente, ningún filtro usa el evento administrativo `
 
 Consultas de Logs Insights documentadas en [`logs-insights/consultas.md`](logs-insights/consultas.md), todas acotadas a la ventana de la bitácora.
 
-<!-- EVIDENCIA: dashboard unificado durante la simulación (captura completa) -->
 ![Dashboard unificado de CloudWatch durante el incidente](evidencias/capturas/cw-1-dashboard.png)
+
+*El éxito de Agenda cae del 100 % al 0 % a las 18:00 (hora de Chile) mientras las 5 alarmas están en ALARM.*
+
+**Consultas de Logs Insights sobre la corrida final** (log group `/andysmotors/plataformas`):
+
+| 1. Impacto por sucursal | 2. p95 por plataforma, minuto a minuto |
+|---|---|
+| ![](evidencias/capturas/logs-1-impacto-sucursal.png) | ![](evidencias/capturas/logs-2-p95-minuto.png) |
+| **3. Eventos warn y error agrupados** | **5. Pagos por resultado y minuto** |
+| ![](evidencias/capturas/logs-3-warn-error.png) | ![](evidencias/capturas/logs-5-pagos-minuto.png) |
+
+- **Consulta 1:** 2.882 agendamientos perdidos, entre 566 y 582 por sucursal, con unos 140 clientes a recontactar en cada una. El contador de Grafana (Prometheus) marcó 2.890: **dos fuentes independientes coinciden** (la diferencia viene de la extrapolación de `increase()`).
+- **Consulta 2:** el p95 de pagos y gateway sube a ~8.650 ms; es la misma forma que dibuja Prometheus.
+- **Consulta 3:** la ventana medida en los logs coincide al segundo con la bitácora (agenda: 17:59:06 a 18:45:23 frente a ON 17:59:04 y OFF 18:45:24; CRM: 18:18:44 a 18:42:52 frente a 18:18:44 y 18:42:54). La ingesta no perdió eventos.
 
 #### 4.3.4 Trazabilidad: del log a la alarma
 
@@ -312,13 +349,34 @@ Para `agenda_silenciosa`, la secuencia completa con hora en cada paso:
 
 | Paso | Qué ocurre | Latencia del salto | Evidencia |
 |---|---|---|---|
-| 1 | Agenda escribe `{"nivel":"warn","mensaje":"agendamiento descartado sin persistir","sucursal":…}` en `/var/log/andysmotors/agenda.log` | inmediata | `traza-1-log-local.png` |
-| 2 | El CloudWatch Agent lee el archivo y lo envía | ≤ 5 s (`force_flush_interval`) | `traza-2-agente.png` |
-| 3 | El evento aparece en el Log Stream `agenda` | segundos | `traza-3-log-stream.png` |
+| 1 | Agenda escribe `{"nivel":"warn","mensaje":"agendamiento descartado sin persistir","sucursal":…}` en `/var/log/andysmotors/agenda.log` | inmediata | salida de `tail` (abajo) |
+| 2 | El CloudWatch Agent lee el archivo y lo envía | ≤ 5 s (`force_flush_interval`) | agente `running` en la verificación (4.1) |
+| 3 | El evento llega al Log Stream `agenda` y se puede buscar por `request_id` | segundos | `logs-4-request-id.png` |
 | 4 | El filtro `AndysMotors-AgendamientosDescartados` lo convierte en +1 | inmediata al ingerir | `traza-4-filtro.png` |
-| 5 | La métrica `AndysMotors/AgendamientosDescartados` suma por minuto | período de 60 s | `traza-5-metrica.png` |
-| 6 | La alarma evalúa Suma ≥ 1 en 1 de 1 período y pasa de **OK → ALARM** | ≤ 60 s + evaluación | `traza-6-alarma.png` |
-| 7 | SNS envía el correo a soporte; al apagar la falla, llega el aviso de vuelta a OK | segundos | `traza-7-correo.png` |
+| 5 | La métrica `AndysMotors/AgendamientosDescartados` suma por minuto | período de 60 s | correo: "32.0 (10/12/26 20:59:00)" |
+| 6 | La alarma evalúa Suma ≥ 1 en 1 de 1 período y pasa de **OK → ALARM** | ≤ 60 s + evaluación | `alarma-3-historial.png` |
+| 7 | SNS envía el correo a soporte; al apagar la falla, llega el aviso de vuelta a OK | segundos | `alarma-2-correo-sns.png`, `alarma-5e-ok-agenda.png` |
+
+**La traza medida en la corrida final** (hora UTC):
+
+| Hora | Evento |
+|---|---|
+| 20:59:04 | La bitácora enciende `agenda_silenciosa` |
+| 20:59:06 | Primer `agendamiento descartado sin persistir` en los logs (consulta 3 de Logs Insights) |
+| 20:59:00-21:00:00 | La métrica `AgendamientosDescartados` suma **32** en ese minuto |
+| 21:00:21 | La alarma pasa a **ALARM** y SNS envía el correo (**77 s** después de la falla) |
+| 21:45:24 | La bitácora apaga la falla (rollback de Agenda a 2.2.4) |
+| 21:47:21 | La alarma vuelve a **OK** y llega el correo de recuperación (**117 s** después) |
+
+Paso 1, el archivo local (una transacción real de la corrida):
+
+```text
+$ tail -n 3 /var/log/andysmotors/agenda.log
+{"ts":"2026-12-10T21:05:07.181Z","nivel":"warn","servicio":"agenda","mensaje":"agendamiento descartado sin persistir","request_id":"6ad0fbc3-b589-4c87-9cb5-8289b7d35446","cliente_nombre":"Cristobal Tapia","sucursal":"Santiago Centro"}
+{"ts":"2026-12-10T21:05:07.182Z","nivel":"info","servicio":"agenda","mensaje":"peticion atendida","metodo":"POST","ruta":"/api/agendamientos","status":201,"duracion_ms":1,"request_id":"6ad0fbc3-b589-4c87-9cb5-8289b7d35446"}
+```
+
+Paso 3, la misma transacción seguida en CloudWatch por su `request_id` (consulta 4 de Logs Insights): **web** responde `201` en 2 ms ("¡visita confirmada!"), **agenda** responde `201` en 1 ms y registra que **la descartó sin guardarla**. El cliente recibió la confirmación de algo que no existe.
 
 **Comportamiento del disparador:**
 - Estadística `Sum` en **períodos de 60 s**.
@@ -326,8 +384,11 @@ Para `agenda_silenciosa`, la secuencia completa con hora en cada paso:
 - `treat_missing_data = notBreaching`: un minuto sin datos no es una falla (madrugada, 02:00-06:00).
 - `ok_actions`: el correo de recuperación permite medir también el tiempo de mitigación.
 
-<!-- EVIDENCIA: las 7 capturas en evidencias/capturas/traza-*.png, idealmente también un GIF del recorrido -->
-![Trazabilidad log → alarma](evidencias/gif/traza-log-a-alarma.gif)
+| Transacción trazada por `request_id` | Filtro métrico con su alarma vinculada |
+|---|---|
+| ![](evidencias/capturas/logs-4-request-id.png) | ![](evidencias/capturas/traza-4-filtro.png) |
+| **Historial OK → ALARM → OK con la acción de SNS** | **Correo recibido** |
+| ![](evidencias/capturas/alarma-3-historial.png) | ![](evidencias/capturas/alarma-2-correo-sns.png) |
 
 ### 4.4 Umbrales, alarmas y notificaciones
 
@@ -372,25 +433,37 @@ Todas notifican al tópico `andysmotors-alertas`, con suscripción por correo co
 
 #### 4.4.4 Evidencia de las notificaciones
 
-<!-- EVIDENCIA: alarmas en ALARM durante la simulación, historial OK→ALARM→OK y correos de SNS -->
 | Alarmas en estado ALARM | Correo de SNS recibido |
 |---|---|
-| ![](evidencias/capturas/alarma-1-en-alarma.png) | ![](evidencias/capturas/alarma-2-correo-sns.png) |
+| ![](evidencias/capturas/cw-2-cinco-alarmas.png) | ![](evidencias/capturas/alarma-2-correo-sns.png) |
 | **Historial OK → ALARM → OK** | **Suscripción SNS confirmada** |
 | ![](evidencias/capturas/alarma-3-historial.png) | ![](evidencias/capturas/alarma-4-suscripcion.png) |
+| **Correo de BD-Lenta** | **Correo de Pagos-TasaRechazo** |
+| ![](evidencias/capturas/alarma-2b-correo-bd.png) | ![](evidencias/capturas/alarma-2c-correo-rechazo.png) |
+| **Vuelta a OK (BD-Lenta)** | **Alarmas en OK antes de simular** |
+| ![](evidencias/capturas/alarma-5-correo-ok.png) | ![](evidencias/capturas/alarma-0-ok.png) |
+
+Los 10 correos de la corrida final (5 ALARM y 5 OK) llegaron a `carl.cuevasn@duocuc.cl`. Vuelta a OK: BD-Lenta 21:37:16, Pagos-Lentos 21:39:52, Pagos-TasaRechazo 21:42:22, CRM 21:44:50 y Agenda 21:47:21 UTC, cada una **unos 2 minutos** después de apagada su falla (capturas `alarma-5*.png`).
 
 #### 4.4.5 Tiempos de detección medidos
 
 Calculados con [`scripts/tiempos_deteccion.py`](scripts/tiempos_deteccion.py), que cruza la bitácora CSV de la simulación (`evidencias/bitacora/`) con el historial de las alarmas.
 
-<!-- COMPLETAR: pegar aquí la tabla que imprime tiempos_deteccion.py -->
-| Falla | Falla ON (hora real) | ALARM (hora real) | Detección (s reales) | Equivalente en el incidente (min) | Post-mortem |
-|---|---|---|---:|---:|---:|
-| `agenda_silenciosa` | `hh:mm:ss` | `hh:mm:ss` | `…` | `…` | 188 min |
-| `db_lenta` | | | | | sin detección propia |
-| `gateway_lento` | | | | | ticket P3 sin escalar |
-| `crm_huerfano` | | | | | sin detección propia |
-| `gateway_rechazos` | | | | | sin detección propia |
+Corrida final del 10-12-2026, velocidad x6 (bitácora `bitacora_incidente_20261210-204703.csv`, hora UTC):
+
+| Falla | Hora del incidente | Falla ON | Alarma | ALARM | Detección (s reales) | Equivalente x6 (min) | Post-mortem |
+|---|---|---|---|---|---:|---:|---|
+| `agenda_silenciosa` | 10:12 | 20:59:04 | AgendaSilenciosa | 21:00:21 | **78** | 7,8 | 188 min, la reporta un cliente |
+| `db_lenta` | 11:05 | 21:07:54 | BD-Lenta | 21:08:55 | **61** | 6,1 | sin detección propia |
+| `gateway_lento` | 11:40 | 21:13:44 | Pagos-Lentos | 21:14:52 | **69** | 6,9 | ticket P3 sin escalar |
+| `crm_huerfano` | 12:10 | 21:18:44 | CRM-OportunidadesHuerfanas | 21:19:50 | **67** | 6,7 | sin detección propia |
+| `gateway_rechazos` | 12:30 | 21:22:04 | Pagos-TasaRechazo | 21:24:22 | **138** | 13,8 | sin detección propia |
+
+- **Fallas detectadas: 5 de 5.** Detección promedio: **83 s reales (MTTD de 1,4 min)**. Peor caso con la cota x6: 13,8 min, frente a 188 min y 0 alertas.
+- `gateway_rechazos` es la más lenta **por diseño**: exige 2 minutos seguidos sobre el 15 %, porque en operación normal el rechazo por minuto oscila entre 0 % y 8 % y un solo minuto daría falsas alarmas.
+- **En la bitácora, la sucursal Maipú "detecta" la agenda silenciosa a las 21:30:24 (13:20 del incidente); la alarma había avisado a las 21:00:21, 30 minutos reales antes** (3 horas del incidente).
+- El ensayo previo a x12 dio el mismo resultado (5 de 5, promedio 92 s), lo que muestra que la latencia de detección no depende de la velocidad de la simulación.
+- Tabla completa en [`evidencias/bitacora/tiempos_deteccion.md`](evidencias/bitacora/tiempos_deteccion.md).
 
 **Cómo leer las dos columnas.** "Segundos reales" es lo que tardó la cadena log → filtro → métrica → alarma → SNS. Esa latencia **no depende de la velocidad de la simulación**, así que es el MTTD equivalente en producción. "Equivalente en el incidente" multiplica por 6 y es la **cota pesimista**. Incluso con esa cota, la detección es órdenes de magnitud menor que los 188 minutos del post-mortem.
 
@@ -409,6 +482,8 @@ Ninguna capa sola detecta las cinco fallas; **juntas, sí**. Esta matriz es la c
 **Cómo se usan juntas en un incidente.** La infraestructura **descarta** hipótesis: si la CPU está plana, no es un problema de capacidad. La aplicación **localiza**: qué plataforma o dependencia. El negocio **confirma el impacto** y es el único que ve las fallas silenciosas. Costos **prioriza**: qué falla atender primero según los pesos que pierde por minuto. El 14 de noviembre solo existía la primera capa; por eso el ticket de pagos se trató como P3 durante una hora.
 
 ### 4.6 Dashboards de Grafana
+
+![Carpeta AndysMotors - EFT con los 3 dashboards provisionados](evidencias/capturas/grafana-0-carpeta.png)
 
 Provisionados como código ([`monitoring/grafana/dashboards/`](monitoring/grafana/dashboards/)) y generados con [`scripts/generar_dashboards.py`](scripts/generar_dashboards.py), de modo que los umbrales de color son los mismos de la tabla 4.4.1. Todos los paneles tienen título, descripción, eje con etiqueta y unidad.
 
@@ -471,41 +546,61 @@ Detalle y tablas completas en [`finops/proyeccion.md`](finops/proyeccion.md). Mo
 - Los recursos secundarios que no heredan `default_tags` (**volumen EBS** y **ENI**) se etiquetan de forma explícita. La meta es 100 % de los recursos etiquetables, frente al 88 % de la EP4.
 - Lo que no admite etiquetas (dashboard, filtros métricos, suscripción) se atribuye por convención de nombre y Cost Category.
 
-<!-- EVIDENCIA: salida de "scripts/eft.sh evidencias" (etiquetas.txt) y pestaña Etiquetas de la instancia, el volumen y la ENI -->
-![Recursos etiquetados](evidencias/capturas/finops-1-etiquetas.png)
+| Instancia EC2 | Volumen EBS (cifrado con KMS) | Interfaz de red (ENI) |
+|---|---|---|
+| ![](evidencias/capturas/arq-1b-ec2-etiquetas.png) | ![](evidencias/capturas/finops-1b-ebs.png) | ![](evidencias/capturas/finops-1c-eni.png) |
+
+Los dos recursos que no heredan `default_tags` (EBS y ENI) quedaron con las mismas 6 etiquetas que la instancia: **100 % de los recursos etiquetables**.
 
 **Proyección financiera (AC-7).**
 
 | Concepto | Valor |
 |---|---|
-| Costo de la observabilidad en producción (Escenario B de la EP4 + servidor de monitoreo + piezas de la EFT) | **USD 304,50/mes** · USD 3.653,98/año · **CLP 3.471.277/año** |
+| Costo de la observabilidad en producción (Escenario B de la EP4 + servidor de monitoreo + piezas de la EFT) | **USD 304,20/mes** · USD 3.650,38/año · **CLP 3.467.857/año** |
 | Pérdida por minuto de agenda silenciosa (486 / 278 min × CLP 279.720) | **CLP 489.007/min** |
 | Punto de equilibrio | **7,1 minutos** de esa sola falla pagan un año de observabilidad |
 | Incidente INC-2026-1114 | Equivale a **44,6 años** de observabilidad |
-| Pérdida evitada por incidente (MTTD 6 min, respuesta de 60 min, escenario base) | **CLP 105.496.240** (68 % del impacto) |
+| Pérdida evitada por incidente (MTTD supuesto de 6 min, respuesta de 60 min, escenario base) | **CLP 105.496.240** (68 % del impacto) |
+| Pérdida evitada por incidente **con el MTTD medido de 1,4 min** (respuesta de 30 / 60 / 90 min) | **CLP 130,9 / 108,9 / 86,8 millones** |
 | ROI con 1 incidente al año (escenario base) | **29x** |
 
-Con el MTTD medido en la simulación, la tabla se regenera con `python3 finops/modelo_financiero.py --mttd <medido>`.
+Con el MTTD medido se regeneró la proyección completa en [`finops/proyeccion_medida.md`](finops/proyeccion_medida.md) (escenario base 1,4 min y pesimista 13,8 min).
 
 **Optimización.**
 - Filtros métricos en vez de `PutMetricData`.
-- Métricas de alta resolución en Prometheus (gratis) y solo 12 métricas en CloudWatch.
+- Métricas de alta resolución en Prometheus (gratis) y solo 11 métricas en CloudWatch.
 - Retención de 7 días en el laboratorio y 30 en producción.
 - Alarmas estándar de 60 s.
 - Monitoreo detallado de EC2 solo para la demostración.
-- En producción, un AWS Budget de USD 335/mes con alertas al 80 % y al 100 %, más la alarma de costo de la EP4.
+- **AWS Budget implementado** ([`finops/crear_presupuesto.sh`](finops/crear_presupuesto.sh)): USD 335/mes (costo proyectado + 10 %), filtrado por `Proyecto = andysmotors-observabilidad`, con aviso al 80 % del gasto real y al 100 % del gasto proyectado. Se mantiene además la alarma de costo de la EP4.
+
+| AWS Budget creado | Costo acumulado de la cuenta en el mes |
+|---|---|
+| ![](evidencias/capturas/finops-2-budget.png) | ![](evidencias/capturas/finops-2-facturacion.png) |
 
 ### 4.8 Evidencias dinámicas
 
-Grabadas **durante la corrida final** (velocidad x6), con Grafana en refresco de 5 s y un rango que cubre toda la simulación. Cada GIF muestra **antes, durante y después** de al menos una falla.
+Grabadas **durante la corrida final** del 10-12-2026 (velocidad x6, inicio 20:47:04 UTC). Cada video de 2 a 9 minutos reales se aceleró a unos 30 s para el GIF, de modo que cada uno muestra **antes, durante y después** del cambio. Las horas son de Chile (UTC-3).
 
-<!-- EVIDENCIA: GIF en evidencias/gif/ (si un video supera el límite de GitHub, enlazarlo y dejar el GIF) -->
 | Dashboard | Momento grabado | GIF |
 |---|---|---|
-| Infraestructura | `db_lenta` y `gateway_lento` (minutos reales 21 a 30): p95 en ámbar y rojo, **CPU en verde** | ![](evidencias/gif/grafana-1-infraestructura.gif) |
-| Negocio | `agenda_silenciosa` (minuto real ~12): visitas guardadas de 100 % a 0 % | ![](evidencias/gif/grafana-2-negocio.gif) |
-| Costos y Pérdidas | Contador de pérdida en CLP subiendo y barras de CLP por minuto | ![](evidencias/gif/grafana-3-costos.gif) |
-| CloudWatch | Dashboard unificado con las alarmas pasando a ALARM | ![](evidencias/gif/cloudwatch-dashboard.gif) |
+| Negocio | 17:59-18:02 · `agenda_silenciosa`: visitas guardadas de 100 % a 0 % y "visitas fantasma" subiendo | ![](evidencias/gif/grafana-2-negocio.gif) |
+| Infraestructura | 18:07-18:11 · `db_lenta`: p95 de CRM y stock a ~1 s, web a ~2 s, mientras **9/9 targets UP, 0 % de errores 5xx y CPU baja** | ![](evidencias/gif/grafana-1-infraestructura.gif) |
+| Infraestructura (dependencias) | 18:13-18:16 · `gateway_lento`: el p95 del proveedor externo salta a varios segundos; las plataformas internas siguen en ~1 s | ![](evidencias/gif/grafana-1c-proveedor.gif) |
+| Negocio | 18:18-18:25 · `crm_huerfano` y `gateway_rechazos`: el rechazo de pagos sube de 4,9 % a 37,5 % | ![](evidencias/gif/grafana-2b-crm-pagos.gif) |
+| Costos y Pérdidas | 18:27-18:29 · todas las fallas activas: el contador de pérdida en CLP sube en vivo | ![](evidencias/gif/grafana-3-costos.gif) |
+| CloudWatch | 18:30-18:32 · dashboard unificado con **las 5 alarmas en ALARM** | ![](evidencias/gif/cloudwatch-dashboard.gif) |
+| Negocio (recuperación) | 18:38-18:47 · las fallas se apagan: Agenda y CRM vuelven al 100 % y el rechazo a 7,1 % | ![](evidencias/gif/grafana-4-recuperacion.gif) |
+
+Capturas fijas del mismo recorrido:
+
+| Antes de la falla (línea base) | Agenda en falla: 31,8 % y 23 "visitas fantasma" |
+|---|---|
+| ![](evidencias/capturas/grafana-2-negocio-base.png) | ![](evidencias/capturas/grafana-2-negocio-falla.png) |
+| **El punto ciego: Infraestructura en verde con la agenda fallando** | **p95 de las dependencias: BD frente a proveedor** |
+| ![](evidencias/capturas/grafana-1b-infra-sin-cambio.png) | ![](evidencias/capturas/grafana-1c-dependencias.png) |
+
+*Nota sobre los montos del dashboard de Costos y Pérdidas:* el generador de la simulación produce ~60 agendamientos por minuto, cuando la operación real tuvo 1,75, así que el contador llega a cientos de millones de CLP. Demuestra que cada evento se valoriza en vivo; la cifra oficial del incidente sigue siendo la del post-mortem (CLP 154.843.440).
 
 La bitácora de la simulación está en [`evidencias/bitacora/`](evidencias/bitacora/).
 
@@ -521,7 +616,7 @@ La bitácora de la simulación está en [`evidencias/bitacora/`](evidencias/bita
 - `gateway_lento` se aísla en el proveedor midiendo la latencia de salida, mientras la CPU plana descarta un problema propio. Eso habría evitado tratar el ticket como P3 durante una hora.
 - `gateway_rechazos` se detecta por tasa (15 % frente al 4 % normal) y no por conteo, así que funciona con cualquier volumen.
 
-Cada falla queda con una alarma automática a soporte, con un MTTD medido de `<completar>` frente a los 188 minutos del post-mortem.
+Cada falla queda con una alarma automática a soporte, con un **MTTD medido de 1,4 minutos** (83 s de promedio, 5 de 5 fallas) frente a los 188 minutos del post-mortem.
 
 **Arquitectura integrada.** Prometheus y Grafana aportan resolución, PromQL y tableros para cada audiencia sin costo por métrica. CloudWatch aporta logs centralizados y alarmas que siguen funcionando aunque la instancia caiga. La matriz de la sección 4.5 muestra que ninguna capa sola cubre las cinco fallas y que la integración sí.
 
@@ -540,7 +635,7 @@ Cada falla queda con una alarma automática a soporte, con un MTTD medido de `<c
 
 ```
 ady1103-andysmotors-eft/
-├── terraform/            EC2, Security Group, Log Group, 12 filtros, SNS, 5 alarmas, dashboard (IaC)
+├── terraform/            EC2, Security Group, Log Group, 11 filtros, SNS, 5 alarmas, dashboard (IaC)
 ├── monitoring/           docker-compose (Prometheus, Grafana, node_exporter), prometheus.yml, reglas, dashboards
 ├── cloudwatch/           configuración del CloudWatch Agent + explicación clave por clave
 ├── promql/               consultas PromQL documentadas

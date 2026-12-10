@@ -29,8 +29,8 @@ COSTOS_MENSUALES_USD = [
     # (componente, USD/mes, origen del calculo)
     ("CloudWatch: Escenario B de la EP4 (métricas, API, logs, alarmas)", 264.28,
      "AWS Pricing Calculator, EP4 tabla 15"),
-    ("Métricas personalizadas de los 12 filtros metricos de la EFT", 12 * 0.30,
-     "12 series x USD 0,30"),
+    ("Métricas personalizadas de los 11 filtros metricos de la EFT", 11 * 0.30,
+     "11 series x USD 0,30"),
     ("Alarmas de la EFT (5 alarmas; la de Metric Math cuenta 2 métricas)", 6 * 0.10,
      "6 métricas de alarma x USD 0,10"),
     ("Dashboard unificado del incidente (el 4.o; los 3 primeros son gratis)", 3.00,

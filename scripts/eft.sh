@@ -54,11 +54,15 @@ case "${1:-ayuda}" in
     # Guarda en evidencias/bitacora/ todo lo que sirve de prueba documental.
     mkdir -p "$EVID"
     titulo "Historial de alarmas -> historial_alarmas.json"
-    aws cloudwatch describe-alarm-history --region "$REGION" --alarm-name-prefix "$PREFIJO_ALARMAS" \
-      --history-item-type StateUpdate --max-items 300 --output json > "$EVID/historial_alarmas.json"
-    aws cloudwatch describe-alarm-history --region "$REGION" --alarm-name-prefix "$PREFIJO_ALARMAS" \
+    # describe-alarm-history no acepta prefijo: se pide todo y se filtra por nombre con JMESPath.
+    aws cloudwatch describe-alarm-history --region "$REGION" \
       --history-item-type StateUpdate --max-items 300 \
-      --query 'AlarmHistoryItems[].[Timestamp,AlarmName,HistorySummary]' --output table | tee "$EVID/historial_alarmas.txt"
+      --query "{AlarmHistoryItems: AlarmHistoryItems[?starts_with(AlarmName, '$PREFIJO_ALARMAS')]}" \
+      --output json > "$EVID/historial_alarmas.json"
+    aws cloudwatch describe-alarm-history --region "$REGION" \
+      --history-item-type StateUpdate --max-items 300 \
+      --query "AlarmHistoryItems[?starts_with(AlarmName, '$PREFIJO_ALARMAS')].[Timestamp,AlarmName,HistorySummary]" \
+      --output table | tee "$EVID/historial_alarmas.txt"
 
     titulo "Configuracion de las alarmas -> alarmas.json"
     aws cloudwatch describe-alarms --region "$REGION" --alarm-name-prefix "$PREFIJO_ALARMAS" \

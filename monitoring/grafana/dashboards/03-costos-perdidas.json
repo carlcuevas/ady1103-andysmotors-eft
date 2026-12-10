@@ -85,7 +85,7 @@
       {
         "type": "constant",
         "name": "costo_obs_mensual_usd",
-        "query": "304.5",
+        "query": "304.2",
         "label": "Costo mensual proyectado de la observabilidad en producción (USD), finops/proyeccion.md",
         "description": "Costo mensual proyectado de la observabilidad en producción (USD), finops/proyeccion.md",
         "hide": 2,
@@ -131,7 +131,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "**¿Cuánto dinero estamos perdiendo ahora y cuanto cuesta evitarlo?** Valores del post-mortem (4.2): visita no guardada = **CLP 279.720** · oportunidad sin cliente = **CLP 186.480** · pago fallido sobre el 4 % normal = 22 % de abandono x **CLP 1.132.200**. Costo de la observabilidad en producción = **USD 304,50/mes** (CLP 3,47 millones al año, finops/proyeccion.md). Semáforo de la pérdida: verde = 0 · naranjo = hay pérdida · rojo = ya se perdió más de lo que cuesta un año de observabilidad. *Nota: en la simulación el generador produce ~60 agendamientos por minuto (el incidente real tuvo 1,75), así que los montos demuestran la valorización de cada evento, no una estimación del incidente; la proyección usa las cifras del post-mortem.*"
+        "content": "**¿Cuánto dinero estamos perdiendo ahora y cuanto cuesta evitarlo?** Valores del post-mortem (4.2): visita no guardada = **CLP 279.720** · oportunidad sin cliente = **CLP 186.480** · pago fallido sobre el 4 % normal = 22 % de abandono x **CLP 1.132.200**. Costo de la observabilidad en producción = **USD 304,20/mes** (CLP 3,47 millones al año, finops/proyeccion.md). Semáforo de la pérdida: verde = 0 · naranjo = hay pérdida · rojo = ya se perdió más de lo que cuesta un año de observabilidad. *Nota: en la simulación el generador produce ~60 agendamientos por minuto (el incidente real tuvo 1,75), así que los montos demuestran la valorización de cada evento, no una estimación del incidente; la proyección usa las cifras del post-mortem.*"
       }
     },
     {
@@ -191,7 +191,7 @@
               },
               {
                 "color": "red",
-                "value": 3471277
+                "value": 3467857
               }
             ]
           },
@@ -481,7 +481,7 @@
       "id": 7,
       "type": "stat",
       "title": "Costo de la observabilidad durante el mismo período (CLP)",
-      "description": "Costo mensual proyectado (USD 304,50) prorrateado a los segundos del rango elegido.",
+      "description": "Costo mensual proyectado (USD 304,20) prorrateado a los segundos del rango elegido.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus-eft"
@@ -615,7 +615,7 @@
       "id": 9,
       "type": "stat",
       "title": "Costo anual de la observabilidad (CLP)",
-      "description": "USD 304,50 al mes x 12 x CLP 950.",
+      "description": "USD 304,20 al mes x 12 x CLP 950.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus-eft"

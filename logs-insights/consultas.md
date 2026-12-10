@@ -50,8 +50,8 @@ Muestra el recorrido de un agendamiento: web → agenda (201 en pocos ms) → ev
 
 ```
 filter servicio = "pagos" and mensaje = "peticion atendida" and ruta = "/api/pagos"
-| stats count(*) as pagos, max(duracion_ms) as max_ms, pct(duracion_ms, 95) as p95_ms by status, bin(1m)
-| sort bin(1m) asc
+| stats count(*) as pagos, max(duracion_ms) as max_ms, pct(duracion_ms, 95) as p95_ms by status, bin(1m) as minuto
+| sort minuto asc
 ```
 
 Para cada minuto muestra cuántos pagos terminaron en 201 (aprobado), 402 (rechazado por el proveedor) o 502 (error del proveedor), y cuánto tardaron. Reproduce desde los logs las dos alarmas de pagos: tasa de rechazo y pagos sobre 3 s.
