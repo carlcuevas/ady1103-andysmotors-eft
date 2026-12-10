@@ -2,6 +2,18 @@
 
 **Informe técnico ejecutivo · Evaluación Final Transversal · ADY1103 Monitoreo y Observabilidad**
 
+[![Validación](https://github.com/carlcuevas/ady1103-andysmotors-eft/actions/workflows/validacion.yml/badge.svg)](https://github.com/carlcuevas/ady1103-andysmotors-eft/actions/workflows/validacion.yml)
+![Fallas detectadas](https://img.shields.io/badge/fallas_detectadas-5_de_5-2ea44f)
+![MTTD](https://img.shields.io/badge/MTTD-1%2C4_min_%28antes_188_min%29-2ea44f)
+![Costo](https://img.shields.io/badge/costo-USD_304%2C20%2Fmes-blue)
+![Etiquetado](https://img.shields.io/badge/recursos_etiquetados-100%25-blue)
+
+![Terraform](https://img.shields.io/badge/Terraform-1.10-7B42BC?logo=terraform&logoColor=white)
+![Prometheus](https://img.shields.io/badge/Prometheus-2.53-E6522C?logo=prometheus&logoColor=white)
+![Grafana](https://img.shields.io/badge/Grafana-11.1-F46800?logo=grafana&logoColor=white)
+![CloudWatch](https://img.shields.io/badge/Amazon_CloudWatch-Logs_%C2%B7_Alarmas_%C2%B7_SNS-FF4F8B?logo=amazoncloudwatch&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker_Compose-11_contenedores-2496ED?logo=docker&logoColor=white)
+
 | | |
 |---|---|
 | **Estudiante** | Carlos Rodrigo Cuevas Núñez · carl.cuevasn@duocuc.cl |
@@ -25,8 +37,9 @@ Sí se utilizaron herramientas de Inteligencia Artificial en este trabajo. El es
 | **Propósito 2** | Desarrollar el repositorio: Terraform, configuración de Prometheus, reglas, dashboards de Grafana como código, configuración del CloudWatch Agent, filtros métricos, alarmas y scripts de apoyo. |
 | **Propósito 3** | Validar la configuración antes de desplegarla en AWS: `promtool`, una réplica local del entorno del caso con la simulación del incidente y la prueba de los patrones de los filtros métricos contra logs reales. |
 | **Propósito 4** | Modelo financiero, redacción de este informe y guion de la presentación. |
-| **Prompts utilizados** | «analzia este evaluacion para hacer» (adjuntando el PDF de instrucciones y pauta) · «analizala y busca la mejor manera de realizarla» · «que necesitamos para hacer la evaluacion» · «necesito que analices la evaluacion a fondo para hacer el 100 de la rubrica» · reenvío del mensaje del docente con el enlace a los insumos · envío de los informes EP1, EP2, EP3 y EP4, la presentación de la EP4 y el `prometheus.yml` de la EP2 para dar continuidad · *(agregar aquí los prompts de las sesiones de laboratorio y de redacción final)* |
-| **Alcance** | La IA no accedió a la cuenta de AWS del estudiante. Todas las evidencias de AWS de este repositorio corresponden a la ejecución real del estudiante. |
+| **Propósito 5** | Acompañamiento durante el laboratorio: guía paso a paso del despliegue y de la simulación, diagnóstico de errores a partir de las salidas de terminal y capturas que envió el estudiante, conversión de sus grabaciones de pantalla a GIF, organización de las evidencias y actualización de este informe con los resultados medidos. |
+| **Prompts utilizados** | «analzia este evaluacion para hacer» (adjuntando el PDF de instrucciones y pauta) · «analizala y busca la mejor manera de realizarla» · «que necesitamos para hacer la evaluacion» · «necesito que analices la evaluacion a fondo para hacer el 100 de la rubrica» · reenvío del mensaje del docente con el enlace a los insumos · envío de los informes EP1, EP2, EP3 y EP4, la presentación de la EP4 y el `prometheus.yml` de la EP2 para dar continuidad · «creado el repo analiza» · durante el laboratorio, envío de las salidas de terminal, capturas y grabaciones con preguntas como «ahora que hago», «que hago en grafana», «cuanto tengo que grabar» y «que sigue» · «hazme el presupuesto tu y dime que mas necesito con links» · «ahora decora un poco el git para que se vea profesional bajo rubrica» |
+| **Alcance** | La IA no accedió a la cuenta de AWS del estudiante: todos los comandos en AWS (Terraform, simulación, presupuesto) los ejecutó el estudiante, y todas las evidencias corresponden a su ejecución real. Con su autorización, la IA copió los archivos generados a su copia local del repositorio; los commits y la publicación los hizo el estudiante. |
 
 ---
 
@@ -60,11 +73,16 @@ Este plan de mejora implementa las acciones correctivas AC-1 a AC-7 del post-mor
 | Indicador | 14 de noviembre | Con esta solución |
 |---|---|---|
 | Alertas automáticas | **0** | **5 alarmas** en CloudWatch con SNS + **9 alertas** en Prometheus |
-| Tiempo hasta detectar (MTTD) | **188 min** (3 h 08 min) | **`<MTTD medido>`** (ver [4.4.5](#445-tiempos-de-detección-medidos)) |
+| Fallas detectadas por un sistema | **0 de 5** | **5 de 5**, cada una con correo a soporte y aviso de recuperación |
+| Tiempo hasta detectar (MTTD) | **188 min** (3 h 08 min) | **1,4 min** (83 s de promedio; ver [4.4.5](#445-tiempos-de-detección-medidos)) |
 | Visibilidad del negocio | Ninguna | Agendamientos, oportunidades y pagos en tiempo real |
 | Pérdida en pesos durante la falla | Nadie la podía responder | Dashboard de Costos y Pérdidas en CLP por minuto |
 | Costo de la observabilidad | Sin control | **USD 304,20/mes** en producción, 100 % de los recursos etiquetados |
 | Retorno | — | Un año de observabilidad (CLP 3,47 millones) se paga con **7,1 minutos** de agenda silenciosa |
+
+![Dashboard unificado de CloudWatch: el éxito de Agenda cae a 0 % y las 5 alarmas están en ALARM](evidencias/capturas/cw-1-dashboard.png)
+
+*Corrida final de la simulación (10-12-2026): el éxito de Agenda cae del 100 % al 0 % y las cinco alarmas avisan a soporte. El 14 de noviembre, con la misma falla, no sonó ninguna.*
 
 ---
 
@@ -643,8 +661,11 @@ ady1103-andysmotors-eft/
 ├── finops/               proyección financiera y modelo reproducible
 ├── scripts/              eft.sh (atajos), generar_dashboards.py, probar_filtros.py, tiempos_deteccion.py
 ├── docs/                 guion de evidencias y guion de la presentación
-└── evidencias/           capturas, GIF y bitácora de la simulación
+├── evidencias/           41 capturas, 7 GIF y la bitácora de la corrida final
+└── .github/workflows/    validación automática en cada push (promtool, terraform validate, shellcheck, dashboards)
 ```
+
+**Validación continua.** Cada push ejecuta [`validacion.yml`](.github/workflows/validacion.yml) en GitHub Actions sin credenciales de AWS: `promtool check config`, `check rules` y las pruebas unitarias de las alertas con la misma versión de Prometheus que corre en la instancia; `terraform init -backend=false` y `validate`; `shellcheck` de los scripts y del `user_data`; y que el generador de dashboards reproduzca exactamente los JSON versionados, para que nadie los edite a mano. La insignia **Validación** al inicio de este informe muestra el resultado del último push.
 
 1. **Publicar este repositorio** en GitHub como público. La instancia lo clona al arrancar.
 2. **CloudShell del Learner Lab:** `git clone <este repo> && cd ady1103-andysmotors-eft/terraform && cp terraform.tfvars.example terraform.tfvars` y completar el archivo (IP propia, correo y claves).

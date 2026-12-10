@@ -1,0 +1,7 @@
+# Finales de linea: los scripts y configuraciones se ejecutan en Linux (EC2,
+# CloudShell y GitHub Actions), asi que se guardan siempre con LF aunque el
+# repositorio se edite desde Windows.
+* text=auto eol=lf
+*.png binary
+*.gif binary
+*.jpg binary
