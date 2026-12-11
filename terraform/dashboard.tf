@@ -45,6 +45,8 @@ locals {
     },
 
     # ---------------------------------------------------------------- Fila 2
+    # Metric Math: 100 x (solicitados - descartados) / solicitados, con lineas
+    # horizontales del SLO (99 %) y del SLA (98 %). Es el SLI que faltaba el 14-nov.
     {
       type   = "metric"
       x      = 0
@@ -74,6 +76,7 @@ locals {
         }
       }
     },
+    # Widget de alarmas: muestra en un solo lugar si alguna de las 5 esta en ALARM.
     {
       type   = "alarm"
       x      = 14
@@ -94,6 +97,8 @@ locals {
     },
 
     # ---------------------------------------------------------------- Fila 3
+    # Conteos por minuto de los filtros de negocio (descartados, huerfanas,
+    # rechazados): cada punto es dinero perdido, por eso se suma (Sum, 60 s).
     {
       type   = "metric"
       x      = 0
@@ -117,6 +122,8 @@ locals {
         }
       }
     },
+    # Misma expresion que la alarma Pagos-TasaRechazo; la anotacion marca el
+    # umbral de 15 % para que se vea cuando la alarma esta por dispararse.
     {
       type   = "metric"
       x      = 10
@@ -145,6 +152,8 @@ locals {
         }
       }
     },
+    # Compara pagos sobre 3 s (proveedor) con peticiones sobre 500 ms (base de
+    # datos) para separar las dos causas de lentitud del incidente.
     {
       type   = "metric"
       x      = 17
@@ -174,6 +183,8 @@ locals {
     },
 
     # ---------------------------------------------------------------- Fila 4
+    # Logs Insights: reconstruye la tabla 4.1 del post-mortem (perdidos por
+    # sucursal) en vivo, a partir del campo "sucursal" del log JSON.
     {
       type   = "log"
       x      = 0
@@ -187,6 +198,8 @@ locals {
         query  = "${local.fuente_logs} | filter mensaje = 'agendamiento descartado sin persistir' | stats count(*) as descartados by sucursal | sort descartados desc"
       }
     },
+    # Logs Insights: p95 calculado desde duracion_ms de los logs, una segunda
+    # fuente independiente de la latencia que mide Prometheus.
     {
       type   = "log"
       x      = 9
@@ -202,6 +215,8 @@ locals {
     },
 
     # ---------------------------------------------------------------- Fila 5
+    # Logs Insights: agrupa warn/error por plataforma y mensaje, con el primer y
+    # el ultimo evento, para fechar el inicio y el fin de cada falla.
     {
       type   = "log"
       x      = 0
@@ -215,6 +230,8 @@ locals {
         query  = "${local.fuente_logs} | filter nivel in ['warn','error'] and mensaje != 'escenario de falla modificado' | stats count(*) as eventos by servicio, nivel, mensaje | sort eventos desc"
       }
     },
+    # Logs Insights: lista los ultimos eventos criticos con su request_id, que
+    # permite seguir una transaccion entre plataformas (trazabilidad).
     {
       type   = "log"
       x      = 10
@@ -230,6 +247,8 @@ locals {
     },
 
     # ---------------------------------------------------------------- Fila 6
+    # Metrica prefabricada de EC2 (IL 3.1): queda baja durante todo el incidente,
+    # que es justamente el punto ciego que se quiere mostrar.
     {
       type   = "metric"
       x      = 0
@@ -255,6 +274,7 @@ locals {
         }
       }
     },
+    # Memoria del CloudWatch Agent (namespace CWAgent): EC2 no la mide por si solo.
     {
       type   = "metric"
       x      = 8
@@ -275,6 +295,8 @@ locals {
         }
       }
     },
+    # Metric Math sobre PeticionesTotales y Respuestas5xx (sin /health ni
+    # /metrics), con las lineas del SLO 99,5 % y del SLA 99 %.
     {
       type   = "metric"
       x      = 16

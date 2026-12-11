@@ -49,7 +49,7 @@ aws resourcegroupstaggingapi get-resources \
   --output table
 ```
 
-El script `scripts/eft.sh etiquetas` ejecuta esta consulta y guarda la salida en `evidencias/bitacora/etiquetas.txt`. Captura: `evidencias/capturas/finops-1-etiquetas.png`, además de una captura de la pestaña **Etiquetas** de la instancia, el volumen y la ENI.
+El script `scripts/eft.sh evidencias` ejecuta esta consulta y guarda la salida en `evidencias/bitacora/etiquetas.txt`. En la corrida final se capturó la pestaña **Etiquetas** de los tres recursos de cómputo: la instancia (`arq-1b-ec2-etiquetas.png`), el volumen EBS (`finops-1b-ebs.png`) y la ENI (`finops-1c-eni.png`), cada uno con las mismas claves.
 
 ## 2. Proyección financiera (AC-7)
 
@@ -137,4 +137,4 @@ ROI = (pérdida evitada en el año - costo anual) / costo anual.
 ## 4. Presupuesto y alerta de costo (IL 4.3)
 
 - **En producción:** un AWS Budget mensual de **USD 335** (el costo proyectado de USD 304,20 más un 10 % de margen) filtrado por `Proyecto = andysmotors-observabilidad`, con alertas al 80 % y al 100 % al correo de Finanzas. Se mantiene además la alarma de costo de la EP4 (Metric Math sobre `AWS/Usage`, umbral de USD 0,00225 cada 5 min).
-- **En el Learner Lab:** Budgets y las Cost Allocation Tags se administran en la cuenta pagadora de AWS Academy. Si la creación queda denegada, documenta la captura del error como en la EP4 (`evidencias/capturas/finops-2-budget.png`).
+- **En el Learner Lab (implementado el 10-12-2026):** el presupuesto `andysmotors-observabilidad-mensual` se creó con [`crear_presupuesto.sh`](crear_presupuesto.sh): USD 335/mes, filtro `user:Proyecto$andysmotors-observabilidad`, aviso al 80 % del gasto real y al 100 % del gasto proyectado al correo de soporte. Captura: `evidencias/capturas/finops-2-budget.png`. El gasto filtrado por etiqueta aparece recién cuando `Proyecto` se activa como *cost allocation tag* y AWS procesa la facturación (hasta 24 h); el costo acumulado de la cuenta se ve en `finops-2-facturacion.png`.

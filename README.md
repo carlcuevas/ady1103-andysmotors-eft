@@ -36,9 +36,9 @@ Sí se utilizaron herramientas de Inteligencia Artificial en este trabajo. El es
 | **Propósito 1** | Analizar las instrucciones y la pauta de la EFT, el post-mortem y el script del docente, y planificar el trabajo para cumplir cada indicador. |
 | **Propósito 2** | Desarrollar el repositorio: Terraform, configuración de Prometheus, reglas, dashboards de Grafana como código, configuración del CloudWatch Agent, filtros métricos, alarmas y scripts de apoyo. |
 | **Propósito 3** | Validar la configuración antes de desplegarla en AWS: `promtool`, una réplica local del entorno del caso con la simulación del incidente y la prueba de los patrones de los filtros métricos contra logs reales. |
-| **Propósito 4** | Modelo financiero, redacción de este informe y guion de la presentación. |
+| **Propósito 4** | Modelo financiero, redacción de este informe, guion y archivo de la presentación (PowerPoint) y revisión final del informe contra cada indicador de la pauta. |
 | **Propósito 5** | Acompañamiento durante el laboratorio: guía paso a paso del despliegue y de la simulación, diagnóstico de errores a partir de las salidas de terminal y capturas que envió el estudiante, conversión de sus grabaciones de pantalla a GIF, organización de las evidencias y actualización de este informe con los resultados medidos. |
-| **Prompts utilizados** | «analzia este evaluacion para hacer» (adjuntando el PDF de instrucciones y pauta) · «analizala y busca la mejor manera de realizarla» · «que necesitamos para hacer la evaluacion» · «necesito que analices la evaluacion a fondo para hacer el 100 de la rubrica» · reenvío del mensaje del docente con el enlace a los insumos · envío de los informes EP1, EP2, EP3 y EP4, la presentación de la EP4 y el `prometheus.yml` de la EP2 para dar continuidad · «creado el repo analiza» · durante el laboratorio, envío de las salidas de terminal, capturas y grabaciones con preguntas como «ahora que hago», «que hago en grafana», «cuanto tengo que grabar» y «que sigue» · «hazme el presupuesto tu y dime que mas necesito con links» · «ahora decora un poco el git para que se vea profesional bajo rubrica» |
+| **Prompts utilizados** | «analzia este evaluacion para hacer» (adjuntando el PDF de instrucciones y pauta) · «analizala y busca la mejor manera de realizarla» · «que necesitamos para hacer la evaluacion» · «necesito que analices la evaluacion a fondo para hacer el 100 de la rubrica» · reenvío del mensaje del docente con el enlace a los insumos · envío de los informes EP1, EP2, EP3 y EP4, la presentación de la EP4 y el `prometheus.yml` de la EP2 para dar continuidad · «creado el repo analiza» · durante el laboratorio, envío de las salidas de terminal, capturas y grabaciones con preguntas como «ahora que hago», «que hago en grafana», «cuanto tengo que grabar» y «que sigue» · «hazme el presupuesto tu y dime que mas necesito con links» · «ahora decora un poco el git para que se vea profesional bajo rubrica» · «analiza segun rubrica» (adjuntando nuevamente la pauta) · «generame la ppt nomas» · «no pide informe?» · «entonces hace el readme perfecto y que cumpla con todo en la rubrica» |
 | **Alcance** | La IA no accedió a la cuenta de AWS del estudiante: todos los comandos en AWS (Terraform, simulación, presupuesto) los ejecutó el estudiante, y todas las evidencias corresponden a su ejecución real. Con su autorización, la IA copió los archivos generados a su copia local del repositorio; los commits y la publicación los hizo el estudiante. |
 
 ---
@@ -66,7 +66,7 @@ Sí se utilizaron herramientas de Inteligencia Artificial en este trabajo. El es
 
 ## Resumen ejecutivo
 
-El sábado 14 de noviembre de 2026, durante la Feria de Usados Certificados, cuatro fallas encadenadas degradaron AndysMotors durante **4 h 38 min** sin que se disparara **ninguna alerta**. Lo detectó una sucursal, no un sistema. El impacto directo fue de **CLP 154.843.440**.
+El sábado 14 de noviembre de 2026, durante la Feria de Usados Certificados, cuatro fallas encadenadas (que el script del docente reproduce como **cinco escenarios**, porque el proveedor de pagos primero se volvió lento y después empezó a rechazar) degradaron AndysMotors durante **4 h 38 min** sin que se disparara **ninguna alerta**. Lo detectó una sucursal, no un sistema. El impacto directo fue de **CLP 154.843.440**.
 
 Este plan de mejora implementa las acciones correctivas AC-1 a AC-7 del post-mortem y demuestra, reproduciendo el incidente con el script del docente, que ahora **cada una de las cinco fallas dispara una alarma automática a soporte**.
 
@@ -124,6 +124,19 @@ Las señales sí existían, pero nadie las leía:
 La causa raíz (5 porqués del post-mortem) es de diseño: **la observabilidad se construyó desde la infraestructura y no desde los resultados del negocio.** Este es exactamente el punto ciego que la EP1 había diagnosticado ("CloudWatch no confirma si un agendamiento llegó al CRM").
 
 ### 2.3 Acuerdos e indicadores de nivel de servicio afectados
+
+**Conceptos que usa este informe**, con su ejemplo en AndysMotors:
+
+| Concepto | Qué es | Ejemplo en el caso |
+|---|---|---|
+| **Métrica** | Medición cruda que emite un sistema | `agendamientos_confirmados_total`, `http_request_duration_seconds` |
+| **SLI** (indicador de nivel de servicio) | Proporción calculada a partir de métricas, que mide lo que percibe el cliente | Agendamientos guardados / solicitados |
+| **SLO** (objetivo) | Meta interna para el SLI | ≥ 99 % de agendamientos guardados en horario comercial |
+| **SLA** (acuerdo) | Compromiso con el cliente, más holgado que el SLO, con consecuencias si se incumple | ≥ 98 % |
+| **Presupuesto de error** | Cuánto se puede fallar sin incumplir el SLO | 1 % de los agendamientos del mes |
+| **Umbral de alerta** | Valor de una señal que dispara un aviso **antes** de incumplir el SLA | ≥ 1 agendamiento descartado en 1 minuto |
+
+El umbral no es el SLO: se fija más cerca de la operación normal para que la alarma llegue mientras todavía queda presupuesto de error (sección 4.4.1).
 
 Niveles de servicio corporativos (post-mortem 2.3) y su cumplimiento en la ventana de 10:00 a 15:00 (post-mortem 4.4):
 
@@ -212,6 +225,15 @@ flowchart LR
 | **Filtros métricos sobre logs** | Script propio con `PutMetricData` (EP4) | La cadena log → métrica → alarma queda completa dentro de AWS, sin un proceso extra que pueda caerse. Tampoco hay costo de API, que fue el 63,9 % del costo del diseño A en la EP4. |
 | **Una sola EC2 t3.medium** en el laboratorio | 7 servidores (Manual 2) | Un solo agente lee los 6 logs y Prometheus alcanza los targets por `localhost`. Gasta menos cuota del Learner Lab y tiene menos puntos de falla durante la grabación. t3.medium (4 GiB) porque son 11 contenedores y con t3.small se agota la memoria. **En producción** se recomienda un servidor de monitoreo separado; su costo está incluido en la proyección. |
 | **Infraestructura como código** (Terraform) | Consola | Despliegue reproducible en cada sesión del Learner Lab y etiquetado garantizado por `default_tags`. Es la continuidad de la EP3 y la EP4. |
+
+**Tipos de monitoreo y selección de herramientas frente al mercado.** El post-mortem pide cubrir cuatro tipos de monitoreo. Para cada uno se evaluaron las opciones habituales del mercado y se eligió según las necesidades del caso: datos que ya existen en formato Prometheus, presupuesto acotado, entorno AWS y alarmas que no dependan del servidor monitoreado.
+
+| Tipo de monitoreo | Qué responde | Productos del mercado | Elegido | Por qué |
+|---|---|---|---|---|
+| **Infraestructura** | ¿Están sanos los servidores y la red? | Amazon CloudWatch (métricas de EC2), Zabbix, Nagios, Datadog Infrastructure | **node_exporter + Prometheus**, y CloudWatch para la métrica prefabricada de EC2 | CPU, memoria y disco cada 15 s sin costo por métrica; CloudWatch muestra lo que ya veía el equipo el 14 de noviembre |
+| **Aplicación y rendimiento** (APM) | ¿Responden rápido y sin errores las plataformas y sus dependencias? | New Relic, Dynatrace, Datadog APM, AWS X-Ray | **Prometheus + Grafana** sobre las métricas RED que exponen las apps | Las apps ya publicaban histogramas en `/metrics`; un APM comercial cobra por host o por volumen y exige instrumentar con su agente |
+| **Logs** | ¿Qué pasó exactamente y con qué transacción? | Elastic Stack (ELK) u OpenSearch, Splunk, Grafana Loki, CloudWatch Logs | **CloudWatch Logs + Logs Insights + filtros métricos** | Nativo de AWS, sin servidores propios que mantener, con alarmas y SNS integrados; ELK o Splunk exigen un clúster o una licencia aparte |
+| **Costos** | ¿Cuánto cuesta observar y cuánto se pierde por no hacerlo? | AWS Cost Explorer y Budgets, Kubecost, Apptio Cloudability, CloudHealth | **Etiquetas + AWS Budgets + dashboard de Costos y Pérdidas en Grafana** | Atribución por etiqueta con las herramientas de la propia cuenta; el dashboard une el costo técnico con la pérdida del negocio, que ninguna herramienta de costos calcula por sí sola |
 
 **Red de los contenedores de monitoreo:** `network_mode: host`. Si Prometheus corriera en la red bridge de Docker, `localhost` sería el propio contenedor y no vería los puertos 8081-8086 ni el 8404. Con red host, los targets tienen la misma dirección que documenta el docente. Se descartaron la IP privada (cambia al recrear la instancia) y unirse a la red del caso (acopla el monitoreo a un compose ajeno).
 
@@ -560,7 +582,17 @@ Los parámetros económicos del post-mortem (4.2) son **constantes del dashboard
 Detalle y tablas completas en [`finops/proyeccion.md`](finops/proyeccion.md). Modelo reproducible en [`finops/modelo_financiero.py`](finops/modelo_financiero.py).
 
 **Etiquetado (AC-6).**
-- Se usa la taxonomía de 5 claves de la EP4 (`Entorno`, `Responsable`, `CentroDeCostos`, `Proyecto`, `Plataforma`), aplicada **como código** con `default_tags`.
+- Se usa la taxonomía de 5 claves de la EP4, aplicada **como código** con `default_tags`. Nomenclatura: claves en PascalCase sin tildes; valores en minúsculas con guiones, salvo el código `CC-####`.
+
+| Clave | Pregunta que responde | Valor |
+|---|---|---|
+| `Entorno` | ¿En qué etapa está el recurso? | `laboratorio` (en producción, `produccion`) |
+| `Responsable` | ¿Qué equipo responde por el recurso y su gasto? | `equipo-sre` |
+| `CentroDeCostos` | ¿A qué presupuesto se imputa? | `CC-1001` (TI Observabilidad) |
+| `Proyecto` | ¿Qué iniciativa justifica el recurso? | `andysmotors-observabilidad` |
+| `Plataforma` | ¿A qué sistema del negocio sirve? | `agenda`, `crm`, `pagos` o `transversal` |
+
+- Cobertura: instancia, volumen EBS, ENI, Security Group, Log Group, tópico SNS y las 5 alarmas. Las alarmas llevan la `Plataforma` de la falla que vigilan, así el costo de cada alarma se imputa al sistema de negocio que protege. Detalle recurso por recurso en [`finops/proyeccion.md`](finops/proyeccion.md#recursos-y-su-etiquetado).
 - Los recursos secundarios que no heredan `default_tags` (**volumen EBS** y **ENI**) se etiquetan de forma explícita. La meta es 100 % de los recursos etiquetables, frente al 88 % de la EP4.
 - Lo que no admite etiquetas (dashboard, filtros métricos, suscripción) se atribuye por convención de nombre y Cost Category.
 
@@ -570,17 +602,36 @@ Detalle y tablas completas en [`finops/proyeccion.md`](finops/proyeccion.md). Mo
 
 Los dos recursos que no heredan `default_tags` (EBS y ENI) quedaron con las mismas 6 etiquetas que la instancia: **100 % de los recursos etiquetables**.
 
+**Dimensiones del costo (IL 4.1).** El mismo gasto se lee en tres dimensiones, y cada decisión de rendimiento mueve alguna de ellas:
+
+| Dimensión | Cómo se mide aquí | Relación con el rendimiento y la escalabilidad |
+|---|---|---|
+| **Producto o servicio** | CloudWatch USD 271,43/mes (89 %: Escenario B de la EP4 + 11 métricas, 5 alarmas, dashboard y Logs Insights) · servidor de monitoreo USD 32,77/mes (11 %: t3.medium + 30 GB gp3) | Cada métrica en CloudWatch cuesta USD 0,30/mes: si los filtros se dividieran por sucursal, las 11 series pasarían a 55. Por eso la alta resolución vive en Prometheus, donde solo cuesta disco |
+| **Tiempo** | USD 0,0416/hora del servidor · USD 304,20/mes · USD 3.650,38/año | El costo de logs crece con el tráfico: la campaña de las 10:30 multiplicó el volumen por 2,5. La retención (7 días en el laboratorio, 30 en producción) acota el almacenamiento acumulado |
+| **Región** | Precios de lista de us-east-1, la región del Learner Lab | Logs, métricas, alarmas y servidor quedan en la misma región, sin transferencia de datos entre regiones. Llevarlo a otra región cambia los precios unitarios, no la estructura del modelo |
+
 **Proyección financiera (AC-7).**
+
+Fórmulas del modelo ([`finops/modelo_financiero.py`](finops/modelo_financiero.py)), con las cifras del post-mortem:
+
+```text
+Pérdida por minuto de agenda silenciosa = (486 agendamientos / 278 min) × CLP 279.720 = CLP 489.007/min
+Costo anual de observar                 = USD 3.650,38 × CLP 950               ≈ CLP 3.467.857
+Punto de equilibrio                     = CLP 3.467.857 / CLP 489.007           = 7,1 min de falla al año
+Duración de cada falla con alarmas      = MTTD medido (1,4 min) + tiempo de respuesta del equipo (30, 60 o 90 min)
+Pérdida evitada                         = Σ por falla [ pérdida por minuto × (duración real − duración con alarmas) ]
+ROI con 1 incidente al año              = (pérdida evitada − costo anual) / costo anual
+```
 
 | Concepto | Valor |
 |---|---|
 | Costo de la observabilidad en producción (Escenario B de la EP4 + servidor de monitoreo + piezas de la EFT) | **USD 304,20/mes** · USD 3.650,38/año · **CLP 3.467.857/año** |
 | Pérdida por minuto de agenda silenciosa (486 / 278 min × CLP 279.720) | **CLP 489.007/min** |
 | Punto de equilibrio | **7,1 minutos** de esa sola falla pagan un año de observabilidad |
-| Incidente INC-2026-1114 | Equivale a **44,6 años** de observabilidad |
+| Incidente INC-2026-1114 | Equivale a **44,7 años** de observabilidad |
 | Pérdida evitada por incidente (MTTD supuesto de 6 min, respuesta de 60 min, escenario base) | **CLP 105.496.240** (68 % del impacto) |
 | Pérdida evitada por incidente **con el MTTD medido de 1,4 min** (respuesta de 30 / 60 / 90 min) | **CLP 130,9 / 108,9 / 86,8 millones** |
-| ROI con 1 incidente al año (escenario base) | **29x** |
+| ROI con 1 incidente al año y MTTD medido (respuesta de 30 / 60 / 90 min) | **37x / 30x / 24x** (con el MTTD supuesto de 6 min y 60 min de respuesta era 29x) |
 
 Con el MTTD medido se regeneró la proyección completa en [`finops/proyeccion_medida.md`](finops/proyeccion_medida.md) (escenario base 1,4 min y pesimista 13,8 min).
 
@@ -660,7 +711,7 @@ ady1103-andysmotors-eft/
 ├── logs-insights/        consultas de Logs Insights
 ├── finops/               proyección financiera y modelo reproducible
 ├── scripts/              eft.sh (atajos), generar_dashboards.py, probar_filtros.py, tiempos_deteccion.py
-├── docs/                 guion de evidencias y guion de la presentación
+├── docs/                 guion de evidencias, guion de la presentación y la presentación (PowerPoint)
 ├── evidencias/           41 capturas, 7 GIF y la bitácora de la corrida final
 └── .github/workflows/    validación automática en cada push (promtool, terraform validate, shellcheck, dashboards)
 ```
@@ -716,15 +767,35 @@ Prometheus Authors. (s. f.-b). *Histograms and summaries*. https://prometheus.io
 
 ## 8. Anexo: matriz de cumplimiento de la pauta
 
-| # | Indicador de la pauta | Peso | Dónde está la evidencia |
-|---|---|---:|---|
-| 1 | Integra los tipos de monitoreo en el README | 3 % | 4.5 (matriz de correlación), 4.2, 4.3, 4.6 y 4.7 |
-| 2 | Umbrales fundamentados en el SLA y el rubro | 3 % | 2.3 (contraste con la EP1) y 4.4.1 (tabla de umbrales con su fundamento) |
-| 3 | Orígenes de datos y targets en Prometheus | 5 % | 4.2.1, `prometheus.yml`, captura de targets y `up` sin caídas |
-| 4 | 3 o más consultas PromQL optimizadas | 3 % | 4.2.2, `promql/consultas.md` (5 consultas), reglas de registro |
-| 5 | Archivos comentados | 2 % | Todos los archivos de `terraform/`, `monitoring/` y `scripts/`; `cloudwatch/README.md` |
-| 6 | Dashboard unificado en CloudWatch desde logs | 5 % | 4.3.3, `terraform/dashboard.tf` |
-| 7 | Alarma sobre métrica personalizada + SNS | 5 % | 4.4.2, 4.4.4 y 4.4.5 |
-| 8 | Tags en los recursos | 2 % | 4.7, `finops/proyeccion.md`, `terraform/providers.tf` |
-| 9 | Proyección financiera costo-beneficio | 2 % | 4.7, `finops/proyeccion.md`, `finops/modelo_financiero.py` |
-| 10–16 | Presentación | 70 % | `docs/guion-presentacion.md` y las evidencias de 4.3.4, 4.4.5, 4.6 y 4.8 |
+### 8.1 Indicadores de evaluación
+
+| # | Indicador de la pauta | IL | Peso | Dónde está la evidencia |
+|---|---|---|---:|---|
+| 1 | Integra los tipos de monitoreo en el README | 1.1, 1.3 | 3 % | 4.1 (tipos de monitoreo y herramientas del mercado), 4.5 (matriz de correlación), 4.2, 4.3, 4.6 y 4.7 |
+| 2 | Umbrales fundamentados en el SLA y el rubro | 1.2 | 3 % | 2.3 (conceptos, SLO afectados y contraste con la EP1) y 4.4.1 (cada umbral con su fundamento) |
+| 3 | Orígenes de datos y targets en Prometheus, sin caídas | 2.1, 2.3 | 5 % | 4.2.1: `prometheus.yml`, retención, 9/9 targets UP y `up = 1` durante toda la corrida |
+| 4 | 3 o más consultas PromQL optimizadas con evidencia | 2.2 | 3 % | 4.2.2: 5 consultas con su técnica, capturas de la corrida final y reglas de registro |
+| 5 | Archivos comentados explicando la lógica | 2.1–3.2 | 2 % | Todos los archivos de `terraform/`, `monitoring/`, `scripts/`, `finops/` y `.github/`; el JSON del agente se explica en `cloudwatch/README.md` |
+| 6 | Dashboard unificado en CloudWatch desde logs | 3.1, 3.3 | 5 % | 4.3.3: `terraform/dashboard.tf`, captura, GIF y 5 consultas de Logs Insights |
+| 7 | Alarma sobre métrica personalizada + SNS | 3.2 | 5 % | 4.4.2, 4.4.4 (10 correos ALARM y OK, historial con la acción SNS) y 4.4.5 (tiempos medidos) |
+| 8 | Tags estructurados en todos los recursos | 4.2 | 2 % | 4.7: taxonomía, nomenclatura, cobertura y capturas de EC2, EBS y ENI |
+| 9 | Proyección costo-beneficio con el post-mortem | 4.1, 4.3 | 2 % | 4.7: dimensiones del costo, fórmulas, punto de equilibrio, ROI con el MTTD medido y AWS Budget |
+| 10–16 | Presentación (alertas, arquitectura, discurso mixto, dashboards, trazabilidad, costos, FinOps) | todos | 70 % | [Presentación](docs/Defensa_EFT_ADY1103_AndysMotors.pptx) con notas del orador, [guion](docs/guion-presentacion.md) y las evidencias de 4.3.4, 4.4.5, 4.6 y 4.8 |
+
+### 8.2 Estructura exigida del README y checklist de antecedentes mínimos
+
+| Exigencia de las instrucciones | Dónde se cumple |
+|---|---|
+| Declaración de uso de IA **al inicio**, con herramienta, propósito y prompts | Primera sección del informe |
+| 1. Introducción: modelo de negocio y rubro | Sección 1 |
+| 2. Planteamiento del problema con los SLA/SLO afectados y el comportamiento simulado | Secciones 2.1 a 2.4 |
+| 3. Objetivos de la observabilidad | Sección 3 |
+| 4. Desarrollo: métricas de infraestructura y PromQL · instrumentación y logs · alarmas con evidencia de notificaciones · FinOps · evidencias dinámicas · requisitos de los dashboards | 4.2 · 4.3 · 4.4 · 4.7 · 4.8 · 4.6 (≥ 3 paneles con tipos distintos, lenguaje por audiencia, títulos, ejes y unidades, semáforo por SLO/SLA) |
+| 5. Conclusiones reflexivas sobre la detección temprana | Sección 5 |
+| Repositorio público con `prometheus.yml` y exporters comentados | [`monitoring/`](monitoring/) |
+| Dashboard unificado de CloudWatch desde los logs del incidente | 4.3.3 |
+| Alarma ligada a la métrica personalizada, con capturas de la notificación | 4.4.4 |
+| Taxonomía FinOps aplicada a los recursos desplegados | 4.7 |
+| Proyección financiera con los datos del post-mortem | 4.7 y [`finops/`](finops/) |
+| GIF de los 3 dashboards reaccionando en tiempo real | 4.8 (7 GIF) |
+| Presentación en PowerPoint para una audiencia mixta, sin consola en vivo, de 10 a 15 minutos | [`docs/Defensa_EFT_ADY1103_AndysMotors.pptx`](docs/Defensa_EFT_ADY1103_AndysMotors.pptx): 14 diapositivas, unos 13 minutos |

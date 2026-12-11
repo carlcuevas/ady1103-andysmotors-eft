@@ -1,5 +1,7 @@
 # Guion de la defensa: reunión ejecutiva (12 minutos)
 
+> **Archivo de la presentación:** [`Defensa_EFT_ADY1103_AndysMotors.pptx`](Defensa_EFT_ADY1103_AndysMotors.pptx), 14 diapositivas para unos 13 minutos, con el discurso completo en las notas del orador. Esta tabla es el guion base: la presentación lo sigue y separa en dos diapositivas la trazabilidad y la matriz de correlación.
+
 **Formato.** Eres el consultor que presenta a la gerencia de AndysMotors. Usas solo el PowerPoint con los GIF y las capturas del repositorio; no abres AWS. Apunta a **12 minutos**, para dejar margen dentro de los 10 a 15 permitidos. Ensaya con cronómetro al menos dos veces.
 
 **Regla de oro del lenguaje mixto (indicador 12).** Cada dato técnico va seguido de su traducción al negocio, por ejemplo: "el p95 de pagos llegó a 7 segundos; **eso es un cliente esperando en caja el triple de lo comprometido**".
@@ -17,7 +19,7 @@
 | 7 | **Del log al correo: trazabilidad** | 2:00 | Las 7 capturas en secuencia: log local → agente → Log Stream → filtro → métrica → alarma → correo, con la hora en cada paso. Explica el disparador: Suma por 60 s, 1 de 1 punto, umbral 1 porque lo normal es 0, `notBreaching` de madrugada y aviso de vuelta a OK. **Es el ítem que más pesa (18 %): no lo apures.** | **14** |
 | 8 | **Tiempos de detección** | 1:00 | Tabla de la bitácora: 5 de 5 fallas detectadas en segundos o minutos, frente a 188 min. Aclara que la latencia de la alarma no depende de la velocidad x6; la columna x6 es la cota pesimista. | 10, 14 |
 | 9 | **Dashboard de Costos y Pérdidas** | 1:15 | GIF del contador de CLP subiendo. "Cada minuto de agenda silenciosa cuesta CLP 489 mil. Al lado, lo que cuesta observar ese mismo minuto: unos pesos." | 15 |
-| 10 | **La inversión** | 1:15 | USD 304,20/mes (CLP 3,47 M/año), con todos los recursos etiquetados por centro de costo. Siete minutos de falla pagan un año. Pérdida evitada en el escenario base: CLP 105 M por incidente, ROI de 29x con un solo incidente al año. | 9, 16 |
+| 10 | **La inversión** | 1:15 | USD 304,20/mes (CLP 3,47 M/año), con todos los recursos etiquetados por centro de costo. Siete minutos de falla pagan un año. Pérdida evitada en el escenario base: CLP 105 M por incidente, ROI de 30x con un solo incidente al año (MTTD medido de 1,4 min). | 9, 16 |
 | 11 | **Recomendación** | 0:30 | Aprobar la implementación en producción, separar el servidor de monitoreo, configurar el Budget de USD 335/mes y avanzar con AC-8 a AC-10. | 12, 16 |
 
 ---
